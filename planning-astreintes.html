@@ -1,0 +1,1759 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F5E5B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Astreintes">
+<title>Planning des astreintes</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231F5E5B'/><rect x='14' y='18' width='36' height='32' rx='5' fill='none' stroke='white' stroke-width='4'/><path d='M14 28h36M24 12v8M40 12v8' stroke='white' stroke-width='4' stroke-linecap='round'/></svg>">
+<style>
+:root{
+  --bg:#EDF1F2; --surface:#FFFFFF; --ink:#16252B; --muted:#5B6B72; --line:#D5DDE0;
+  --primary:#1F5E5B; --on-primary:#FFFFFF; --danger:#C2382F; --dangerbg:#FBE9E7; --warn:#B9690E;
+  --p0:#6B7280; --p1:#2F6FB0; --p2:#B5476B; --p3:#2F8455; --p4:#7456B0; --p5:#B97A0E;
+  --p6:#1F7A8C; --p7:#8C5A34; --p8:#3F51B5; --p9:#6E7F1F;
+  --tint:16%;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1719; --surface:#182326; --ink:#E6EEF0; --muted:#95A6AC; --line:#2A383C;
+    --primary:#5FB3AD; --on-primary:#0F1719; --danger:#F07167; --dangerbg:#3A1E1C; --warn:#E3AE4A;
+    --p0:#9CA3AF; --p1:#6FA8E6; --p2:#E07C9E; --p3:#62BE88; --p4:#A98BE6; --p5:#E3AE4A;
+    --p6:#5FC2D4; --p7:#D09A6B; --p8:#8C9BEB; --p9:#BCC95C;
+    --tint:22%; color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+a{color:var(--primary)}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);
+  padding:12px 14px 8px;display:flex;align-items:center;gap:7px}
+header.top h1{font-size:24px;line-height:1.1;margin:0;flex:1;letter-spacing:-.01em;min-width:0}
+header.top h1 button{all:unset;cursor:pointer;text-transform:capitalize}
+header.top h1 small{display:block;font-size:13px;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-top:2px}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);
+  display:grid;place-items:center;padding:0;flex:none}
+.iconbtn svg{width:20px;height:20px}
+.iconbtn.locked{border-color:color-mix(in srgb,var(--danger) 45%,var(--line));color:var(--danger)}
+.iconbtn.open{border-color:color-mix(in srgb,var(--primary) 50%,var(--line));color:var(--primary)}
+
+main{padding:0 12px calc(86px + env(safe-area-inset-bottom,0px));max-width:640px;margin:0 auto}
+.view[hidden]{display:none}
+
+.dows{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:4px 0;color:var(--muted);font-size:12px;text-align:center;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cell{position:relative;min-height:62px;border-radius:10px;border:0;padding:5px 4px 4px;text-align:left;
+  background:color-mix(in srgb,var(--sc) var(--tint),var(--surface));display:flex;flex-direction:column;justify-content:space-between}
+.cell.empty{background:transparent;pointer-events:none}
+.cell.off{background:var(--surface);opacity:.5}
+.cell .d{font-size:13px;font-weight:700;line-height:1}
+.cell .h{position:absolute;top:5px;right:5px;font-size:10px;color:var(--muted)}
+.cell .who{align-self:flex-start;font-size:12px;font-weight:700;color:var(--sc);line-height:1;padding:3px 4px;border-radius:6px;
+  background:color-mix(in srgb,var(--sc) 14%,transparent)}
+.cell .who.swap{outline:1.5px dashed var(--sc);outline-offset:-1.5px}
+.cell .marks{position:absolute;right:4px;bottom:4px;display:flex;align-items:center;gap:2px;font-size:9px;color:var(--muted);line-height:1}
+.cell .marks i{width:6px;height:6px;border-radius:50%;background:var(--muted);opacity:.65}
+.cell.we{border-top:3px solid color-mix(in srgb,var(--sc) 70%,transparent)}
+.cell.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.cell.conflict{box-shadow:inset 0 0 0 2px var(--danger);background:var(--dangerbg)}
+.cell.conflict.today{box-shadow:inset 0 0 0 2px var(--danger),inset 0 0 0 4px var(--ink)}
+.cell.conflict .d::after{content:"!";color:var(--danger);margin-left:3px}
+.cell.past{opacity:.55}
+
+section.block{margin-top:20px}
+section.block h2{font-size:17px;margin:0 0 8px}
+.note{color:var(--muted);font-size:14px;margin:0}
+.note + .note{margin-top:6px}
+
+.list{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;width:100%}
+.row .dot{width:10px;height:10px;border-radius:50%;background:var(--sc,var(--muted));flex:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:700}
+.row .s{font-size:13px;color:var(--muted)}
+.row.alert{border-color:color-mix(in srgb,var(--danger) 50%,var(--line))}
+.row.alert .t{color:var(--danger)}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--sc,var(--primary)) 16%,transparent);color:var(--sc,var(--primary));white-space:nowrap}
+.tag.q{--sc:var(--warn)}
+.legend .ini{width:40px;font-weight:700;color:var(--sc)}
+
+.board{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin:4px 0 14px;
+  border-left:4px solid var(--warn)}
+.board.ok{border-left-color:var(--p3)}
+.board .t{font-weight:700;font-size:16.5px;line-height:1.25}
+.board .s{font-size:13.5px;color:var(--muted);margin-top:4px}
+.board .actions{margin-top:12px}
+.cell.todo{background:var(--surface);border:1px dashed var(--muted)}
+.cell .who.todo{color:var(--muted);background:none;font-size:14px}
+.oncall.todo{background:var(--surface);border:1px dashed var(--muted)}
+.oncall.todo .big{color:var(--muted)}
+.chip.done{border-color:var(--p3);background:color-mix(in srgb,var(--p3) 16%,var(--surface));color:var(--p3)}
+.row[aria-pressed="true"]{border-color:var(--primary)}
+
+/* calendrier de déclaration */
+.dcell{position:relative;min-height:58px;border-radius:10px;border:1px solid var(--line);background:var(--surface);
+  padding:5px 4px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;color:var(--ink)}
+.dcell.empty{border:0;background:transparent;pointer-events:none}
+.dcell .d{font-size:13px;font-weight:700;line-height:1}
+.dcell .oc{font-size:9px;font-weight:700;color:var(--muted);line-height:1}
+.dcell .oth{position:absolute;top:4px;right:4px;font-size:9px;color:var(--muted)}
+.dcell.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.dcell.past{opacity:.6}
+.dcell.anchor{box-shadow:inset 0 0 0 2px var(--primary)}
+.s-souhait{background:color-mix(in srgb,var(--primary) 26%,var(--surface));border-color:var(--primary)}
+.s-indispo{background:color-mix(in srgb,var(--warn) 24%,var(--surface));border-color:var(--warn)}
+.s-absence{background:color-mix(in srgb,var(--danger) 22%,var(--surface));border-color:var(--danger)}
+.chip.b-souhait[aria-pressed="true"]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 18%,var(--surface));color:var(--primary)}
+.chip.b-indispo[aria-pressed="true"]{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:var(--warn)}
+.chip.b-absence[aria-pressed="true"]{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 18%,var(--surface));color:var(--danger)}
+.chip.b-clear[aria-pressed="true"]{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--surface));color:var(--ink)}
+.keys{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.keys span{display:flex;align-items:center;gap:5px}
+.keys i{width:12px;height:12px;border-radius:4px;border:1px solid var(--line);display:inline-block}
+.keys i.oc-key{background:var(--surface);border-color:var(--muted)}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:700}
+.chip[aria-pressed="true"]{border-color:var(--sc,var(--primary));background:color-mix(in srgb,var(--sc,var(--primary)) 18%,var(--surface));color:var(--sc,var(--primary))}
+
+.stat{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .ini{font-weight:700;color:var(--sc)}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--sc) 20%,transparent);overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--sc);border-radius:4px}
+.stat .s{font-size:12.5px;color:var(--muted);margin-top:4px}
+.stat .n{font-size:22px;font-weight:700;text-align:right}
+
+label.f{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
+input[type=date],input[type=text],input[type=url],input[type=password],select,textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 12px;height:44px}
+textarea{height:110px;padding:10px 12px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{height:48px;border-radius:12px;border:0;padding:0 18px;font-weight:700;font-size:16px;background:var(--primary);color:var(--on-primary);width:100%}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid color-mix(in srgb,var(--danger) 45%,var(--line))}
+.actions{display:grid;gap:8px;margin-top:16px}
+.order{display:flex;flex-direction:column;gap:6px}
+.order .row{padding:6px 8px 6px 12px}
+.order .row .iconbtn{width:36px;height:36px}
+.switch{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px}
+.switch input{width:20px;height:20px;accent-color:var(--primary);flex:none}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+details summary{font-weight:700;cursor:pointer}
+details ol{padding-left:18px;margin:10px 0 0;font-size:14.5px}
+details li{margin-bottom:8px}
+code{background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:5px;font-size:13px;word-break:break-all}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs button{border:0;background:none;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);font-weight:700}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-selected="true"]{color:var(--primary)}
+
+#scrim{position:fixed;inset:0;background:rgba(10,20,22,.45);z-index:10;opacity:0;pointer-events:none;transition:opacity .2s}
+#scrim.open{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-height:88%;overflow:auto;background:var(--bg);
+  border-radius:20px 20px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease;max-width:640px;margin:0 auto}
+#sheet.open{transform:none}
+#sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+#sheet h3{font-size:22px;margin:0;line-height:1.2}
+#sheet h3 + p{margin:2px 0 0}
+.oncall{margin-top:16px;border-radius:14px;padding:14px;background:color-mix(in srgb,var(--sc) var(--tint),var(--surface))}
+.oncall .big{font-size:30px;font-weight:700;color:var(--sc);line-height:1}
+.oncall .s{font-size:14px;color:var(--muted);margin-top:4px}
+.oncall.bad{background:var(--dangerbg);box-shadow:inset 0 0 0 2px var(--danger)}
+.oncall .warn{color:var(--danger);font-weight:700;font-size:14px;margin-top:6px}
+.months{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.months .chip{text-align:center}
+@media (prefers-reduced-motion: reduce){#sheet,#scrim{transition:none}}
+
+#toast{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90%;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.sync{display:flex;align-items:flex-start;gap:7px;font-size:13px;color:var(--muted);margin-top:14px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;margin-top:5px}
+.sync.on i{background:var(--p3)}
+
+#gate{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;overflow:auto;
+  padding:calc(26px + env(safe-area-inset-top,0px)) 20px calc(26px + env(safe-area-inset-bottom,0px))}
+#gate.open{display:block}
+#gate .card{max-width:430px;margin:0 auto}
+#gate h2{font-size:27px;margin:0 0 6px;line-height:1.15}
+#gate .who{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+#gate .who .chip{text-align:center;padding:9px 4px}
+</style>
+</head>
+<body>
+
+<header class="top" id="topbar"></header>
+
+<main>
+  <div class="view" id="v-mois"></div>
+  <div class="view" id="v-dispo" hidden></div>
+  <div class="view" id="v-bilan" hidden></div>
+  <div class="view" id="v-journal" hidden></div>
+  <div class="view" id="v-regl" hidden></div>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="mois" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Planning</button>
+  <button role="tab" data-tab="dispo" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Dispos</button>
+  <button role="tab" data-tab="bilan" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Bilan</button>
+  <button role="tab" data-tab="journal" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v6h6M9 13h7M9 17h5"/></svg>Journal</button>
+  <button role="tab" data-tab="regl" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Réglages</button>
+</nav>
+
+<div id="scrim"></div>
+<section id="sheet" role="dialog" aria-modal="true"></section>
+<div id="toast" role="status"></div>
+<div id="gate"><div class="card" id="gateCard"></div></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== Données de base ===================== */
+const DEFAULT_TEAM = [
+  {id:"NV",  name:"", color:0},
+  {id:"ES",  name:"", color:1},
+  {id:"JDW", name:"", color:2},
+  {id:"AR",  name:"", color:3},
+  {id:"AS",  name:"", color:4},
+  {id:"AP",  name:"", color:5}
+];
+const PALETTE_N = 10;
+const DAYNAMES = ["Lundi","Mardi","Mercredi","Jeudi"];
+const SLOTS = [{k:"0",label:"Lundi"},{k:"1",label:"Mardi"},{k:"2",label:"Mercredi"},{k:"3",label:"Jeudi"},{k:"we",label:"Week-end"}];
+const KINDS = {
+  absence:{label:"Absence", short:"Absent", verb:"absent"},
+  indispo:{label:"Indisponible pour une astreinte", short:"Indispo", verb:"indisponible"},
+  souhait:{label:"Souhaite prendre l’astreinte", short:"Souhait", verb:"volontaire"}
+};
+const MOTIFS = {conges:"Congés", formation:"Formation ou congrès", recup:"Récupération", maladie:"Arrêt maladie", autre:"Autre"};
+const MONTHS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const MONTHS_SHORT = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const DOWS = ["L","M","M","J","V","S","D"];
+const DEFAULT_CONFIG = {
+  start:"2026-09-28",
+  referent:"AS",
+  members: DEFAULT_TEAM,
+  periods:[{from:"2026-09-28", weekday:{"0":["ES","JDW"],"1":["AR"],"2":["AS"],"3":["AP"]}, weekend:["ES","JDW","AP","AR","AS"]}]
+};
+const LS_DATA = "astreintes-data-v3";
+const LS_DEV  = "astreintes-device-v3";
+const JOURNAL_MAX = 250;
+
+/* ===================== Dates (UTC) ===================== */
+const pad = n => String(n).padStart(2,"0");
+const parse = k => { const p=k.split("-").map(Number); return new Date(Date.UTC(p[0],p[1]-1,p[2])); };
+const key = dt => dt.toISOString().slice(0,10);
+const add = (k,n) => { const d=parse(k); d.setUTCDate(d.getUTCDate()+n); return key(d); };
+const dow = k => (parse(k).getUTCDay()+6)%7;
+const diff = (a,b) => Math.round((parse(a)-parse(b))/86400000);
+const mod = (a,n) => ((a%n)+n)%n;
+const todayKey = () => { const n=new Date(); return n.getFullYear()+"-"+pad(n.getMonth()+1)+"-"+pad(n.getDate()); };
+const fmt = (k,o) => parse(k).toLocaleDateString("fr-FR",Object.assign({timeZone:"UTC"},o));
+const fmtLong = k => fmt(k,{weekday:"long",day:"numeric",month:"long"});
+const fmtShort = k => fmt(k,{day:"numeric",month:"short"});
+const fmtFull = k => fmt(k,{day:"numeric",month:"long",year:"numeric"});
+const mondayOf = k => add(k,-dow(k));
+const fridayOf = k => add(k,4-dow(k));
+const isWE = k => dow(k)>=4;
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function stamp(iso){ const d=new Date(iso); if(isNaN(d)) return ""; return d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); }
+
+/* ===================== État ===================== */
+const state = {config:JSON.parse(JSON.stringify(DEFAULT_CONFIG)), decls:{}, legacy:{}, assign:{}, overrides:{}, ready:{}, journal:[], access:null};
+/* decls + anciennes absences de la première version, préfixées "L:" */
+function allDecls(){ return Object.assign({},state.legacy,state.decls); }
+let tab="mois", cursor=null, statYear=Number(todayKey().slice(0,4));
+let showPast=false, whoFilter=null, jFilter=null;
+let dCursor=null, dTarget=null, dBrush="souhait", dType="conges", rangeMode=false, rangeAnchor=null;
+let unlocked=false, me=null, browsing=false, denied=false;
+
+/* ===================== Appareil ===================== */
+function dev(){ try{ return JSON.parse(localStorage.getItem(LS_DEV)||"{}")||{}; }catch(e){ return {}; } }
+function setDev(o){ try{ localStorage.setItem(LS_DEV,JSON.stringify(o)); }catch(e){} }
+
+/* ===================== Couche de stockage ===================== */
+const Store = {
+  mode:"local", base:null, db:null, timer:null, lastErr:null,
+
+  async start(){
+    const d=dev();
+    if(d.sync){ this.mode="firebase"; this.base=d.sync.replace(/\/+$/,""); this.loadLocalCache(); await this.pull(); this.poll(); return; }
+    let cdb=null;
+    try{ cdb = (window.claude && window.claude.use) ? await window.claude.use("db") : null; }catch(e){ cdb=null; }
+    if(cdb){ this.mode="claude"; this.db=cdb; this.subscribe(); return; }
+    this.mode="local"; this.loadLocal();
+    afterData();
+  },
+
+  /* --- local --- */
+  loadLocal(){
+    try{ const s=JSON.parse(localStorage.getItem(LS_DATA)||"null"); if(!s) return;
+      if(s.config) state.config=normalizeConfig(s.config);
+      state.decls=s.decls||{}; state.assign=s.assign||{}; state.overrides=s.overrides||{};
+      state.ready=s.ready||{}; state.journal=s.journal||[]; state.access=s.access||null;
+    }catch(e){}
+  },
+  loadLocalCache(){ if(!dev().noCache) this.loadLocal(); },
+  saveLocal(){
+    try{ localStorage.setItem(LS_DATA,JSON.stringify({config:state.config,decls:state.decls,assign:state.assign,
+      overrides:state.overrides,ready:state.ready,journal:state.journal.slice(0,JOURNAL_MAX),access:state.access})); }catch(e){}
+  },
+
+  /* --- Claude (artefact) --- */
+  subscribe(){
+    const db=this.db, bump=()=>afterData();
+    db.collection("declarations").onSnapshot(s=>{ const o={}; s.docs.forEach(x=>o[x.id]=x.data()); state.decls=o; bump(); }, ()=>{});
+    db.collection("absences").onSnapshot(s=>{ const o={}; s.docs.forEach(x=>{ o["L:"+x.id]=Object.assign({kind:"absence"},x.data()); }); state.legacy=o; bump(); }, ()=>{});
+    db.collection("attributions").onSnapshot(s=>{ const o={}; s.docs.forEach(x=>o[x.id]=x.data()); state.assign=o; bump(); }, ()=>{});
+    db.collection("remplacements").onSnapshot(s=>{ const o={}; s.docs.forEach(x=>o[x.id]=x.data()); state.overrides=o; bump(); }, ()=>{});
+    db.collection("pret").onSnapshot(s=>{ const o={}; s.docs.forEach(x=>o[x.id]=x.data()); state.ready=o; bump(); }, ()=>{});
+    db.doc("config/rotation").onSnapshot(s=>{ if(s.exists) state.config=normalizeConfig(s.data()); bump(); }, ()=>{});
+    db.doc("config/acces").onSnapshot(s=>{ state.access=s.exists?s.data():null; bump(); }, ()=>{});
+    db.collection("journal").orderBy("at","desc").limit(120).onSnapshot(s=>{ state.journal=s.docs.map(x=>Object.assign({id:x.id},x.data())); bump(); }, ()=>{});
+  },
+
+  /* --- Firebase REST --- */
+  url(path){ return this.base+"/"+path+".json"; },
+  async pull(){
+    try{
+      const r=await fetch(this.url("planning"),{cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      const o=await r.json()||{};
+      state.decls=o.declarations||{}; state.assign=o.attributions||{}; state.overrides=o.remplacements||{}; state.ready=o.pret||{};
+      state.config=normalizeConfig((o.config&&o.config.rotation)||{});
+      state.access=(o.config&&o.config.acces)||null;
+      state.journal=Object.entries(o.journal||{}).map(([id,v])=>Object.assign({id},v)).sort((a,b)=>a.at<b.at?1:-1).slice(0,JOURNAL_MAX);
+      this.lastErr=null; this.saveLocal(); afterData();
+    }catch(e){ this.lastErr=e.message||"connexion impossible"; afterData(); }
+  },
+  poll(){
+    clearInterval(this.timer);
+    this.timer=setInterval(()=>{ if(document.visibilityState==="visible") this.pull(); },15000);
+    document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") this.pull(); });
+  },
+  async rest(path,method,body){
+    const r=await fetch(this.url(path),{method:method,headers:{"Content-Type":"application/json"},body:body!==undefined?JSON.stringify(body):undefined});
+    if(!r.ok) throw new Error("HTTP "+r.status+(r.status===401||r.status===403?" (règles d’accès refusées)":""));
+  },
+
+  /* --- API commune --- */
+  async put(coll,id,rec){
+    if(this.mode==="claude") return this.db.collection(coll).doc(id).set(rec);
+    if(this.mode==="firebase") return this.rest("planning/"+coll+"/"+id,"PUT",rec);
+    return Promise.resolve();
+  },
+  async del(coll,id){
+    if(this.mode==="claude") return this.db.collection(coll).doc(id).delete();
+    if(this.mode==="firebase") return this.rest("planning/"+coll+"/"+id,"DELETE");
+    return Promise.resolve();
+  },
+  async putDoc(name,rec){
+    if(this.mode==="claude") return this.db.doc("config/"+name).set(rec);
+    if(this.mode==="firebase") return this.rest("planning/config/"+name,"PUT",rec);
+    return Promise.resolve();
+  },
+  label(){
+    if(this.mode==="claude") return "Synchronisé par Claude (compte Claude requis pour les autres).";
+    if(this.mode==="firebase") return this.lastErr ? "Serveur injoignable : "+this.lastErr : "Synchronisé avec le serveur du service.";
+    return "Enregistré sur cet appareil uniquement.";
+  },
+  ok(){ return (this.mode==="claude") || (this.mode==="firebase" && !this.lastErr); }
+};
+
+let IDS=[];                       /* participants actifs, recalculé à chaque rendu */
+function memberOf(id){ return (state.config.members||[]).filter(m=>m.id===id)[0]||null; }
+function col(id){ const m=memberOf(id); return m ? "var(--p"+(m.color%PALETTE_N)+")" : "var(--muted)"; }
+function teamSync(){ IDS=(state.config.members||[]).filter(m=>!m.left).map(m=>m.id); }
+function referent(){ return state.config.referent||""; }
+function fullName(id){ const m=memberOf(id); return m&&m.name ? id+" — "+m.name : id; }
+function normalizeConfig(c){
+  c = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_CONFIG)), c||{});
+  if(!Array.isArray(c.members)||!c.members.length) c.members=JSON.parse(JSON.stringify(DEFAULT_TEAM));
+  c.members=c.members.filter(m=>m&&m.id).map(m=>({id:String(m.id),name:m.name||"",color:Number(m.color)||0,left:!!m.left}));
+  if(!Array.isArray(c.periods)||!c.periods.length){
+    if(c.mondayPair||c.weOrder){
+      c.periods=[{from:c.mondayRef||c.start||"2026-09-28",
+        weekday:{"0":c.mondayPair||[],"1":["AR"],"2":["AS"],"3":["AP"]},
+        weekend:c.weOrder||[], weekendFrom:c.weRef||null}];
+    } else c.periods=JSON.parse(JSON.stringify(DEFAULT_CONFIG.periods));
+  }
+  c.periods=c.periods.filter(p=>p&&p.from).map(p=>({
+    from:p.from, weekendFrom:p.weekendFrom||null,
+    weekday:Object.assign({"0":[],"1":[],"2":[],"3":[]},p.weekday||{}),
+    weekend:Array.isArray(p.weekend)?p.weekend:[]
+  })).sort((a,b)=>a.from<b.from?-1:1);
+  delete c.mondayPair; delete c.mondayRef; delete c.weOrder; delete c.weRef;
+  return c;
+}
+function slotList(p,slot){ return slot==="we" ? (p.weekend||[]) : ((p.weekday&&p.weekday[slot])||[]); }
+function setSlotList(p,slot,arr){ if(slot==="we") p.weekend=arr; else { p.weekday=p.weekday||{}; p.weekday[slot]=arr; } }
+function periodFor(k){ let found=null; (state.config.periods||[]).forEach(p=>{ if(p.from<=k) found=p; }); return found; }
+function currentPeriod(){ const ps=state.config.periods||[]; return periodFor(todayKey())||ps[ps.length-1]||null; }
+function inRotation(p,id){
+  if(!p) return false;
+  return ["0","1","2","3"].some(w=>slotList(p,w).indexOf(id)>=0) || (p.weekend||[]).indexOf(id)>=0;
+}
+function ruleText(id){
+  const ps=state.config.periods||[], cur=currentPeriod(), t=todayKey();
+  let p=cur, prefix="";
+  if(!inRotation(cur,id)){
+    const fut=ps.filter(x=>x.from>t && inRotation(x,id))[0];
+    if(fut){ p=fut; prefix="à partir du "+fmtShort(fut.from)+" : "; }
+  } else {
+    const out=ps.filter(x=>x.from>t && !inRotation(x,id))[0];
+    if(out) prefix="jusqu’au "+fmtShort(add(out.from,-1))+" : ";
+  }
+  const parts=[];
+  if(p) for(let w=0;w<4;w++){ const o=slotList(p,String(w));
+    if(o.indexOf(id)>=0) parts.push(o.length>1 ? DAYNAMES[w].toLowerCase()+" 1 semaine sur "+o.length : "tous les "+DAYNAMES[w].toLowerCase()+"s"); }
+  if(p&&(p.weekend||[]).indexOf(id)>=0) parts.push("1 week-end sur "+p.weekend.length);
+  let t2 = prefix + (parts.length ? parts.join(", ") : "pas d’astreinte");
+  t2 = t2.charAt(0).toUpperCase()+t2.slice(1);
+  const m=memberOf(id);
+  if(referent()===id) t2 += ", référent du planning";
+  if(m&&m.left) t2 += " (a quitté l’équipe)";
+  return t2;
+}
+/* tour de référence : sert de repère d'équité et de départage, pas de planning automatique */
+function planned(k){
+  const c=state.config;
+  if(c.start && k<c.start) return null;
+  const p=periodFor(k); if(!p) return null;
+  const w=dow(k);
+  if(w<=3){
+    const o=slotList(p,String(w)); if(!o.length) return null;
+    return o[mod(Math.round(diff(mondayOf(k),mondayOf(p.from))/7),o.length)];
+  }
+  const o=p.weekend||[]; if(!o.length) return null;
+  const base=fridayOf(p.weekendFrom||p.from);
+  return o[mod(Math.round(diff(fridayOf(k),base)/7),o.length)];
+}
+/* créneau d'un jour : "0".."3" du lundi au jeudi, "we" du vendredi 18h au dimanche */
+function slotOf(k){
+  const c=state.config;
+  if(c.start && k<c.start) return null;
+  const p=periodFor(k); if(!p) return null;
+  const sl = dow(k)<=3 ? String(dow(k)) : "we";
+  return slotList(p,sl).length ? sl : null;
+}
+/* une unité d'astreinte : un jour de semaine, ou un week-end entier */
+function unitsIn(k1,k2){
+  const out=[], seen={};
+  for(let k=k1;k<=k2;k=add(k,1)){
+    const sl=slotOf(k); if(!sl) continue;
+    if(sl==="we"){
+      const f=fridayOf(k), id="we:"+f;
+      if(seen[id]) continue;
+      seen[id]=1;
+      const all=[0,1,2].map(i=>add(f,i)).filter(d=>slotOf(d)==="we");
+      const days=all.filter(d=>d>=k1&&d<=k2);
+      const outside=all.filter(d=>d<k1||d>k2).map(d=>effective(d)).filter(Boolean);
+      out.push({id:id, slot:"we", we:true, days:days, anchor:f, start:days[0], pre:outside[0]||null});
+    } else {
+      out.push({id:sl+":"+k, slot:sl, we:false, days:[k], anchor:k, start:k, pre:null});
+    }
+  }
+  return out;
+}
+function assignOf(k){ return state.assign[k] || state.overrides[k] || null; }
+function effective(k){ const a=assignOf(k); return (a&&a.surgeon)?a.surgeon:null; }
+function isAuto(k){ const a=assignOf(k); return !!a && a.auto===true; }
+function isManual(k){ const a=assignOf(k); return !!a && a.auto!==true; }
+function declsOn(k,s,kind){
+  return Object.entries(allDecls())
+    .filter(([,d])=>d.start<=k && k<=d.end && (!s||d.surgeon===s) && (!kind||d.kind===kind))
+    .map(([id,d])=>Object.assign({id},d));
+}
+function statusOf(k,id){
+  if(declsOn(k,id,"absence").length) return "absence";
+  if(declsOn(k,id,"indispo").length) return "indispo";
+  if(declsOn(k,id,"souhait").length) return "souhait";
+  return "dispo";
+}
+const conflict = k => { const w=effective(k); return !!w && statusOf(k,w)==="absence"; };
+const flagged  = k => { const w=effective(k); return !!w && statusOf(k,w)==="indispo"; };
+const openSlot = k => slotOf(k)!==null && !effective(k);
+
+/* candidats pour une unité, avec leur situation déclarée */
+function candidatesFor(u){
+  const p=periodFor(u.start)||currentPeriod();
+  const tit=p?slotList(p,u.slot):[];
+  return IDS.map(id=>{
+    const st=u.days.map(d=>statusOf(d,id));
+    return {id:id,
+      absent:st.indexOf("absence")>=0,
+      indispo:st.indexOf("indispo")>=0,
+      souhait:st.indexOf("souhait")>=0,
+      tit:tit.indexOf(id)>=0,
+      idx:tit.indexOf(id),
+      rota:p?inRotation(p,id):false};
+  }).filter(c=>!c.absent && (c.rota||c.tit));
+}
+function unitOf(k){
+  const sl=slotOf(k); if(!sl) return null;
+  return unitsIn(sl==="we"?fridayOf(k):k, sl==="we"?add(fridayOf(k),2):k)[0]||null;
+}
+function suggestion(k){
+  const u=unitOf(k); if(!u) return null;
+  const cur=effective(k);
+  const cands=candidatesFor(u).filter(c=>c.id!==cur && !c.indispo);
+  if(!cands.length) return null;
+  const L=loadStats(k);
+  cands.sort((a,b)=>(a.souhait===b.souhait ? (L[a.id].pts-L[b.id].pts || (a.idx<0?9:a.idx)-(b.idx<0?9:b.idx)) : (a.souhait?-1:1)));
+  const c=cands[0];
+  return {id:c.id, why:c.souhait?"a posé un souhait":(c.tit?"titulaire du créneau":"disponible")};
+}
+
+/* ===================== Répartition automatique ===================== */
+/* charge des douze derniers mois, pour équilibrer */
+function loadStats(k1){
+  const L={}; IDS.forEach(id=>L[id]={d:0,w:0,pts:0,lastWe:null});
+  for(let k=add(k1,-364);k<k1;k=add(k,1)){
+    const w=effective(k); if(!w||!L[w]) continue;
+    if(dow(k)===5){ L[w].w++; L[w].pts+=3; L[w].lastWe=fridayOf(k); }
+    else if(dow(k)<=3){ L[w].d++; L[w].pts+=1; }
+  }
+  return L;
+}
+function addLoad(L,u,id){
+  if(!L[id]) return;
+  if(u.we){ L[id].w++; L[id].pts+=3; L[id].lastWe=u.anchor; }
+  else { L[id].d++; L[id].pts+=u.days.length; }
+}
+/* mode : "fill" ne remplit que les jours vides, "auto" refait les jours automatiques,
+   "all" refait tout, y compris les choix manuels */
+function computeAssignment(k1,k2,mode){
+  mode=mode||"auto";
+  const units=unitsIn(k1,k2), L=loadStats(k1), taken={}, result=[], pending=[];
+  const before=JSON.parse(JSON.stringify(L));
+  units.forEach(u=>{
+    const cur=u.days.map(d=>assignOf(d)).filter(Boolean)[0];
+    const keep = cur && (mode==="fill" || (mode==="auto" && cur.auto!==true));
+    if(keep){
+      u.days.forEach(d=>{ taken[d]=cur.surgeon; });
+      addLoad(L,u,cur.surgeon);
+      const st=u.days.map(d=>statusOf(d,cur.surgeon));
+      result.push({u:u, id:cur.surgeon, kept:true, legacy:!state.assign[u.days[0]],
+        why:(cur.auto===true?"déjà attribué":"choix manuel conservé"),
+        absent:st.indexOf("absence")>=0, indispo:st.indexOf("indispo")>=0, souhait:st.indexOf("souhait")>=0});
+    } else pending.push(u);
+  });
+  const score=(c,u)=>{
+    let v=0;
+    if(c.souhait) v-=1000;
+    if(!c.tit) v+=250;
+    if(c.indispo) v+=4000;
+    if(u.pre===c.id) v-=800;
+    v += (u.we ? L[c.id].w*30 : L[c.id].d*30) + L[c.id].pts*4;
+    const bef=add(u.days[0],-1), aft=add(u.days[u.days.length-1],1);
+    if(taken[bef]===c.id || taken[aft]===c.id || effective(bef)===c.id || effective(aft)===c.id) v+=60;
+    if(u.we && L[c.id].lastWe && diff(u.anchor,L[c.id].lastWe)<=14) v+=90;
+    v += (c.idx<0?9:c.idx)*0.5;
+    return v;
+  };
+  const place=u=>{
+    const cands=candidatesFor(u);
+    if(!cands.length){ result.push({u:u, id:null, empty:true, why:"personne de disponible"}); return; }
+    cands.forEach(c=>{ c._s=score(c,u); });
+    cands.sort((a,b)=>a._s-b._s || (a.id<b.id?-1:1));
+    const c=cands[0];
+    u.days.forEach(d=>{ taken[d]=c.id; });
+    addLoad(L,u,c.id);
+    result.push({u:u, id:c.id, souhait:c.souhait, indispo:c.indispo, forced:c.indispo,
+      why:c.souhait?"souhait honoré":(c.indispo?"aucun autre candidat, malgré son indisponibilité":(c.tit?"titulaire du créneau":"le titulaire n’est pas disponible"))});
+  };
+  /* les souhaits d'abord, du plus contraint au moins contraint, puis l'ordre du calendrier */
+  const wished=pending.filter(u=>candidatesFor(u).some(c=>c.souhait));
+  const rest=pending.filter(u=>wished.indexOf(u)<0);
+  wished.sort((a,b)=>candidatesFor(a).filter(c=>c.souhait).length-candidatesFor(b).filter(c=>c.souhait).length || (a.start<b.start?-1:1));
+  wished.forEach(place);
+  rest.sort((a,b)=>candidatesFor(a).length-candidatesFor(b).length || (a.start<b.start?-1:1));
+  rest.forEach(place);
+  result.sort((a,b)=>a.u.start<b.u.start?-1:1);
+  /* bilan */
+  const per={}; IDS.forEach(id=>per[id]={d:0,w:0});
+  result.forEach(r=>{ if(!r.id||!per[r.id]) return; if(r.u.we) per[r.id].w++; else per[r.id].d+=r.u.days.length; });
+  let wishTotal=0, wishOk=0;
+  units.forEach(u=>{ const c=candidatesFor(u).filter(x=>x.souhait); if(c.length){ wishTotal++;
+    const r=result.filter(x=>x.u.id===u.id)[0]; if(r&&r.id&&c.some(x=>x.id===r.id)) wishOk++; } });
+  return {k1:k1, k2:k2, mode:mode, result:result, per:per, load:before,
+    wishTotal:wishTotal, wishOk:wishOk,
+    empty:result.filter(r=>r.empty).length,
+    forced:result.filter(r=>r.forced||r.absent).length,
+    changed:result.filter(r=>!r.kept).length};
+}
+
+/* ===================== Écriture ===================== */
+const canWrite = () => unlocked && !denied;
+async function guard(fn){
+  if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return false; }
+  try{ await fn(); return true; }
+  catch(e){
+    const c=e&&e.code;
+    if(c==="invalid_argument"){ denied=true; toast("Votre compte ne peut pas modifier ce planning."); }
+    else if(c==="quota_exceeded") toast("Stockage plein : supprimez d’anciennes entrées.");
+    else toast("Enregistrement impossible : "+((e&&e.message)||"réessayez"));
+    render(); return false;
+  }
+}
+const newId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+async function log(text){
+  const e={at:new Date().toISOString(), by:(me&&me.label)||"Inconnu", text:text};
+  state.journal.unshift(Object.assign({id:"loc"+newId()},e));
+  if(state.journal.length>JOURNAL_MAX) state.journal.length=JOURNAL_MAX;
+  try{ await Store.put("journal",Date.now()+"-"+Math.random().toString(36).slice(2,6),e); }catch(err){}
+  Store.saveLocal();
+}
+function declLabel(d){
+  const r = d.start===d.end ? "le "+fmtShort(d.start) : "du "+fmtShort(d.start)+" au "+fmtShort(d.end);
+  const what = d.kind==="absence" ? (MOTIFS[d.type]||"absence").toLowerCase() : KINDS[d.kind].short.toLowerCase();
+  return d.surgeon+", "+what+" "+r;
+}
+/* écritures bas niveau, qui gèrent aussi les anciennes absences "L:" */
+async function writeDecl(id,rec){
+  const legacy = !!id && id.indexOf("L:")===0;
+  const target = (!id||legacy) ? newId() : id;
+  if(!(await guard(()=>Store.put("declarations",target,rec)))) return null;
+  if(legacy){ try{ await Store.del("absences",id.slice(2)); }catch(e){} delete state.legacy[id]; }
+  state.decls[target]=rec; return target;
+}
+async function dropDecl(id){
+  const legacy = id.indexOf("L:")===0;
+  if(!(await guard(()=>legacy?Store.del("absences",id.slice(2)):Store.del("declarations",id)))) return false;
+  if(legacy) delete state.legacy[id]; else delete state.decls[id];
+  return true;
+}
+async function saveDecl(id,rec,editing){
+  if(!(await writeDecl(id,rec))) return false;
+  Store.saveLocal();
+  await log((editing?"Modifié : ":"Ajouté : ")+declLabel(rec)+(rec.note?" ("+rec.note+")":""));
+  render(); return true;
+}
+async function removeDecl(id){
+  const d=allDecls()[id]; if(!d) return false;
+  if(!(await dropDecl(id))) return false;
+  Store.saveLocal();
+  await log("Supprimé : "+declLabel(d));
+  render(); return true;
+}
+
+/* applique une nature sur une plage pour une personne, en recoupant l'existant */
+async function applyRange(surgeon,kind,type,k1,k2){
+  if(k2<k1){ const t=k1; k1=k2; k2=t; }
+  const touching=Object.entries(allDecls()).filter(([,d])=>d.surgeon===surgeon && d.start<=k2 && d.end>=k1);
+  for(const [id,d] of touching){
+    if(d.start>=k1 && d.end<=k2){ if(!(await dropDecl(id))) return false; continue; }
+    if(d.start<k1 && d.end>k2){
+      const tail=Object.assign({},d,{start:add(k2,1)});
+      if(!(await writeDecl(id,Object.assign({},d,{end:add(k1,-1)})))) return false;
+      if(!(await writeDecl(null,tail))) return false;
+      continue;
+    }
+    const cut = d.start<k1 ? Object.assign({},d,{end:add(k1,-1)}) : Object.assign({},d,{start:add(k2,1)});
+    if(!(await writeDecl(id,cut))) return false;
+  }
+  let label;
+  if(kind==="clear"){
+    label = surgeon+" : effacé "+(k1===k2?"le "+fmtShort(k1):"du "+fmtShort(k1)+" au "+fmtShort(k2));
+  } else {
+    let rec={surgeon:surgeon, kind:kind, type:kind==="absence"?type:null, start:k1, end:k2, note:""};
+    /* fusion avec une période voisine de même nature, sans précision */
+    for(const [id,d] of Object.entries(allDecls())){
+      if(d.surgeon!==surgeon||d.kind!==kind||d.note||(kind==="absence"&&d.type!==type)) continue;
+      if(d.end===add(rec.start,-1)||d.start===add(rec.end,1)){
+        rec.start = d.start<rec.start?d.start:rec.start;
+        rec.end   = d.end>rec.end?d.end:rec.end;
+        if(!(await dropDecl(id))) return false;
+      }
+    }
+    if(!(await writeDecl(null,rec))) return false;
+    label = declLabel(rec);
+  }
+  Store.saveLocal(); await log(label); render(); return true;
+}
+/* attribution manuelle d'un ou plusieurs jours */
+async function setAssign(days,surgeon){
+  const before=effective(days[0]);
+  for(const k of days){
+    if(surgeon){
+      const cur=assignOf(k);
+      if(cur && cur.surgeon===surgeon && cur.auto!==true) continue;
+      const rec={surgeon:surgeon, date:k, auto:false, by:(me&&me.label)||"", at:new Date().toISOString()};
+      if(!(await guard(()=>Store.put("attributions",k,rec)))) return false;
+      state.assign[k]=rec;
+    } else {
+      if(state.assign[k]){ if(!(await guard(()=>Store.del("attributions",k)))) return false; delete state.assign[k]; }
+    }
+    if(state.overrides[k]){ try{ await Store.del("remplacements",k); }catch(e){} delete state.overrides[k]; }
+  }
+  Store.saveLocal();
+  const label = days.length>1 ? "week-end du "+fmtShort(days[0]) : fmtLong(days[0]);
+  await log(surgeon ? "Astreinte attribuée à "+surgeon+(before&&before!==surgeon?" (à la place de "+before+")":"")+", "+label
+                    : "Attribution retirée"+(before?" à "+before:"")+", "+label);
+  render(); return true;
+}
+/* enregistre une répartition calculée */
+async function applyPlan(plan){
+  let n=0;
+  for(const r of plan.result){
+    if(r.kept && !r.legacy) continue;
+    for(const k of r.u.days){
+      if(r.id){
+        const rec={surgeon:r.id, date:k, auto:!r.kept, by:(me&&me.label)||"", at:new Date().toISOString()};
+        if(!(await guard(()=>Store.put("attributions",k,rec)))) return false;
+        state.assign[k]=rec;
+      } else if(state.assign[k]){
+        if(!(await guard(()=>Store.del("attributions",k)))) return false;
+        delete state.assign[k];
+      }
+      if(state.overrides[k]){ try{ await Store.del("remplacements",k); }catch(e){} delete state.overrides[k]; }
+    }
+    if(!r.kept) n++;
+  }
+  Store.saveLocal();
+  await log("Répartition lancée du "+fmtShort(plan.k1)+" au "+fmtShort(plan.k2)+" : "+n+" unité"+(n>1?"s":"")+" attribuée"+(n>1?"s":"")+
+    ", "+plan.wishOk+" souhait"+(plan.wishOk>1?"s":"")+" sur "+plan.wishTotal+" honoré"+(plan.wishOk>1?"s":"")+
+    (plan.empty?", "+plan.empty+" sans candidat":""));
+  render(); return true;
+}
+/* vide une période */
+async function clearRange(k1,k2){
+  const units=unitsIn(k1,k2);
+  for(const u of units) for(const k of u.days){
+    if(state.assign[k]){ if(!(await guard(()=>Store.del("attributions",k)))) return false; delete state.assign[k]; }
+    if(state.overrides[k]){ try{ await Store.del("remplacements",k); }catch(e){} delete state.overrides[k]; }
+  }
+  Store.saveLocal();
+  await log("Planning vidé du "+fmtShort(k1)+" au "+fmtShort(k2));
+  render(); return true;
+}
+/* déclarations terminées, par personne et par mois */
+const readyId = (id,month) => id+"__"+month;
+const isReady = (id,month) => !!state.ready[readyId(id,month)];
+function readyCount(month){ return IDS.filter(id=>isReady(id,month)).length; }
+async function toggleReady(id,month){
+  const key2=readyId(id,month);
+  if(state.ready[key2]){
+    if(!(await guard(()=>Store.del("pret",key2)))) return false;
+    delete state.ready[key2]; Store.saveLocal();
+    await log(id+" rouvre ses déclarations pour "+MONTHS[+month.slice(5,7)-1]+" "+month.slice(0,4));
+  } else {
+    const rec={surgeon:id, month:month, at:new Date().toISOString(), by:(me&&me.label)||""};
+    if(!(await guard(()=>Store.put("pret",key2,rec)))) return false;
+    state.ready[key2]=rec; Store.saveLocal();
+    await log(id+" a terminé ses déclarations pour "+MONTHS[+month.slice(5,7)-1]+" "+month.slice(0,4));
+  }
+  render(); return true;
+}
+async function saveConfig(c,label){
+  c=normalizeConfig(c);
+  if(!(await guard(()=>Store.putDoc("rotation",c)))) return false;
+  state.config=c; teamSync(); Store.saveLocal();
+  await log(label||"Réglages modifiés");
+  render(); return true;
+}
+async function saveAccess(code,creating){
+  const rec={code:code, by:(me&&me.label)||"Inconnu", at:new Date().toISOString()};
+  try{ await Store.putDoc("acces",rec); }
+  catch(e){ toast("Code non enregistré : "+((e&&e.message)||"erreur")); return false; }
+  state.access=rec; unlocked=true;
+  const d=dev(); d.code=code; setDev(d);
+  Store.saveLocal();
+  await log(creating?"Code du service créé":"Code du service modifié");
+  render(); return true;
+}
+
+function afterData(){ checkUnlock(); Store.saveLocal(); render(); }
+function checkUnlock(){
+  const d=dev();
+  if(d.me && !me) me=d.me;
+  if(state.access) unlocked = !!d.code && d.code===state.access.code;
+}
+
+/* ===================== Petits utilitaires UI ===================== */
+let toastT;
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),3600); }
+const ICON={
+  prev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+  unlock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-1.8"/></svg>'
+};
+function syncLine(){
+  const who = canWrite() && me ? " Vous modifiez en tant que "+esc(me.label)+"." : " Lecture seule.";
+  return '<div class="sync'+(Store.ok()?" on":"")+'"><i></i><span>'+esc(Store.label())+who+'</span></div>';
+}
+const lockBtn = () => '<button class="iconbtn '+(canWrite()?"open":"locked")+'" data-act="gate" aria-label="'+(canWrite()?"Planning déverrouillé":"Déverrouiller")+'">'+(canWrite()?ICON.unlock:ICON.lock)+'</button>';
+
+/* ===================== En-tête ===================== */
+function renderTop(){
+  const el=document.getElementById("topbar");
+  if(tab==="mois"){
+    const p=cursor.split("-").map(Number);
+    el.innerHTML='<button class="iconbtn" data-act="prev" aria-label="Mois précédent">'+ICON.prev+'</button>'+
+      '<h1><button data-act="pickmonth">'+MONTHS[p[1]-1]+' '+p[0]+'</button><small>Astreintes du service</small></h1>'+
+      lockBtn()+'<button class="iconbtn" data-act="next" aria-label="Mois suivant">'+ICON.next+'</button>';
+  } else if(tab==="dispo"){
+    el.innerHTML='<h1>Dispos<small>Tapez les jours sur le calendrier</small></h1>'+lockBtn()+
+      '<button class="iconbtn" data-act="newdecl" aria-label="Ajouter">'+ICON.plus+'</button>';
+  } else if(tab==="bilan"){
+    el.innerHTML='<button class="iconbtn" data-act="yprev" aria-label="Année précédente">'+ICON.prev+'</button>'+
+      '<h1 class="num">Bilan '+statYear+'<small>Répartition des astreintes</small></h1>'+
+      '<button class="iconbtn" data-act="ynext" aria-label="Année suivante">'+ICON.next+'</button>';
+  } else if(tab==="journal"){
+    el.innerHTML='<h1>Journal<small>Qui a modifié quoi'+(referent()?", référent "+referent():"")+'</small></h1>'+lockBtn();
+  } else {
+    el.innerHTML='<h1>Réglages<small>Rotation, code, partage</small></h1>'+lockBtn();
+  }
+}
+
+/* ===================== Planning ===================== */
+function monthRange(m){
+  const p=m.split("-").map(Number);
+  return [m+"-01", add(m+"-01", new Date(Date.UTC(p[0],p[1],0)).getUTCDate()-1)];
+}
+function monthStats(m){
+  const r=monthRange(m), units=unitsIn(r[0],r[1]);
+  let done=0, auto=0, manual=0, bad=0;
+  units.forEach(u=>{
+    const w=effective(u.days[0]);
+    if(!w) return;
+    done++;
+    if(isAuto(u.days[0])) auto++; else manual++;
+    if(u.days.some(d=>statusOf(d,w)!=="dispo" && statusOf(d,w)!=="souhait")) bad++;
+  });
+  return {total:units.length, done:done, open:units.length-done, auto:auto, manual:manual, bad:bad, range:r};
+}
+function renderMonth(){
+  const v=document.getElementById("v-mois"), t=todayKey();
+  const first=cursor+"-01", p=cursor.split("-").map(Number);
+  const nDays=new Date(Date.UTC(p[0],p[1],0)).getUTCDate();
+  const ms=monthStats(cursor), nReady=readyCount(cursor), nTeam=IDS.length;
+
+  /* bandeau d'état du mois */
+  let h='<div class="board'+(ms.open?"":" ok")+'">';
+  h+='<div class="t">'+(ms.total===0?"Aucune astreinte à répartir ce mois-ci"
+      : ms.open ? ms.open+" unité"+(ms.open>1?"s":"")+" d’astreinte à attribuer sur "+ms.total
+      : "Mois complet : "+ms.total+" unité"+(ms.total>1?"s":"")+" attribuée"+(ms.total>1?"s":""))+'</div>';
+  if(ms.total) h+='<div class="s">'+nReady+" participant"+(nReady>1?"s":"")+" sur "+nTeam+" "+(nReady>1?"ont":"a")+" terminé "+(nReady>1?"leurs":"ses")+" déclarations"+
+    (ms.manual?" · "+ms.manual+" choix manuel"+(ms.manual>1?"s":""):"")+(ms.bad?" · "+ms.bad+" à revoir":"")+'</div>';
+  if(ms.total && canWrite()) h+='<div class="actions" style="margin-top:12px"><button class="btn" data-act="plan">'+
+    (ms.open?"Lancer la répartition":"Relancer la répartition")+'</button></div>';
+  h+='</div>';
+
+  h+='<div class="dows">'+DOWS.map(d=>"<span>"+d+"</span>").join("")+'</div><div class="grid">';
+  for(let i=0;i<dow(first);i++) h+='<div class="cell empty"></div>';
+  for(let i=0;i<nDays;i++){
+    const k=add(first,i), who=effective(k), sl=slotOf(k);
+    const nAbs=declsOn(k,null,"absence").length+declsOn(k,null,"indispo").length;
+    const nWish=declsOn(k,null,"souhait").length;
+    const cls=["cell"];
+    if(!sl) cls.push("off");
+    else if(!who) cls.push("todo");
+    else { if(isWE(k)) cls.push("we"); if(conflict(k)) cls.push("conflict"); if(k<t) cls.push("past"); }
+    if(k===t) cls.push("today");
+    h+='<button class="'+cls.join(" ")+'" style="--sc:'+col(who)+'" data-day="'+k+'" aria-label="'+
+       esc(fmtLong(k)+(!sl?", hors planning":who?", astreinte "+who:", à attribuer"))+'">'+
+       '<span class="d num">'+(i+1)+'</span>'+(sl&&dow(k)===4?'<span class="h">18h</span>':"")+
+       (who?'<span class="who'+(isManual(k)?" swap":"")+'">'+esc(who)+'</span>'
+           :'<span class="who todo">'+(sl?"?":"—")+'</span>')+
+       ((nAbs||nWish)?'<span class="marks">'+(nWish?"★":"")+Array(Math.min(nAbs,3)+1).join('<i></i>')+'</span>':"")+
+       '</button>';
+  }
+  h+='</div>';
+
+  /* à pourvoir : trous du mois affiché, puis conflits à venir */
+  const holes=unitsIn(ms.range[0],ms.range[1]).filter(u=>!effective(u.days[0]));
+  const t0=todayKey(), bads=[];
+  for(let i=0;i<120;i++){ const k=add(t0,i); if(conflict(k)||flagged(k)) bads.push(k); }
+  h+='<section class="block"><h2>À attribuer</h2>';
+  if(!holes.length && !bads.length) h+='<p class="note">Rien en attente : le mois affiché est complet et personne n’est absent sur ses astreintes.</p>';
+  if(holes.length) h+='<div class="list">'+holes.slice(0,25).map(u=>{
+      const sug=suggestion(u.days[0]), nw=candidatesFor(u).filter(c=>c.souhait).length;
+      return '<button class="row" data-day="'+u.days[0]+'"><span class="dot"></span><span class="main"><span class="t">'+
+        esc(u.we?"Week-end du "+fmtShort(u.anchor):fmtLong(u.days[0]))+'</span><br><span class="s">'+
+        (nw?nw+" souhait"+(nw>1?"s":"")+" posé"+(nw>1?"s":""):"aucun souhait")+
+        (sug?" · proposer "+esc(sug.id)+" ("+esc(sug.why)+")":" · personne de disponible")+
+        '</span></span><span class="tag q">Attribuer</span></button>';
+    }).join("")+'</div>';
+  if(bads.length) h+='<div class="list" style="margin-top:'+(holes.length?"8px":"0")+'">'+bads.slice(0,15).map(k=>{
+      const w=effective(k), st=statusOf(k,w), sug=suggestion(k);
+      return '<button class="row'+(st==="absence"?" alert":"")+'" style="--sc:'+col(w)+'" data-day="'+k+'"><span class="dot"></span><span class="main"><span class="t">'+
+        esc(fmtLong(k))+'</span><br><span class="s">'+esc(w)+" "+(st==="absence"?"absent":"s’est déclaré indisponible")+
+        (sug?" · proposer "+esc(sug.id)+" ("+esc(sug.why)+")":" · aucun remplaçant")+
+        '</span></span><span class="tag'+(st==="absence"?"":" q")+'">Changer</span></button>';
+    }).join("")+'</div>';
+  h+='</section>';
+
+  h+='<section class="block"><h2>Tour de référence</h2><p class="note">Il sert à répartir équitablement et à départager, il ne remplit plus le calendrier tout seul.</p>'+
+    '<div class="list legend" style="margin-top:8px">'+IDS.map(id=>
+      '<div class="row" style="--sc:'+col(id)+'"><span class="ini">'+esc(id)+'</span><span class="main s">'+
+      (memberOf(id)&&memberOf(id).name?esc(memberOf(id).name)+" · ":"")+esc(ruleText(id))+'</span></div>').join("")+'</div>'+
+    '<p class="note" style="margin-top:10px">Week-end du vendredi 18h au dimanche. « ? » : astreinte encore à attribuer. Cadre en pointillé : choix manuel. Point gris : absence ou indisponibilité. ★ : souhait posé.</p>'+
+    syncLine()+'</section>';
+  v.innerHTML=h;
+}
+
+/* ===================== Dispos ===================== */
+const BRUSH = {
+  souhait:{label:"Souhait",   css:"b-souhait", note:"je veux bien prendre l’astreinte"},
+  indispo:{label:"Indispo",   css:"b-indispo", note:"je ne peux pas être d’astreinte"},
+  absence:{label:"Absence",   css:"b-absence", note:"congés, formation, arrêt"},
+  clear:  {label:"Effacer",   css:"b-clear",   note:"retirer ce qui est posé"}
+};
+function dayStatus(k,who){
+  const d=declsOn(k,who)[0];
+  return d?d.kind:null;
+}
+function renderDispo(){
+  const v=document.getElementById("v-dispo"), t=todayKey();
+  if(!dTarget) dTarget = (me&&IDS.indexOf(me.id)>=0)?me.id:IDS[0];
+  if(!dCursor) dCursor = t.slice(0,7);
+  const p=dCursor.split("-").map(Number), first=dCursor+"-01";
+  const nDays=new Date(Date.UTC(p[0],p[1],0)).getUTCDate();
+
+  const mine = (me&&IDS.indexOf(me.id)>=0)?me.id:null;
+  const nReady=readyCount(dCursor);
+  let h='<div class="board'+(nReady===IDS.length?" ok":"")+'">'+
+    '<div class="t">Déclarations pour '+MONTHS[p[1]-1]+" "+p[0]+'</div>'+
+    '<div class="s">'+nReady+" sur "+IDS.length+" "+(nReady>1?"ont":"a")+' terminé. '+
+    (nReady===IDS.length?"Le référent peut lancer la répartition.":"La répartition reste possible, mais les retardataires ne seront pas pris en compte.")+'</div>'+
+    '<div class="chips" style="margin-top:10px">'+IDS.map(id=>
+      '<button class="chip'+(isReady(id,dCursor)?" done":"")+'" style="--sc:'+col(id)+'" data-ready="'+esc(id)+'" aria-pressed="'+isReady(id,dCursor)+'">'+
+      (isReady(id,dCursor)?"✓ ":"")+esc(id)+'</button>').join("")+'</div>';
+  if(mine&&canWrite()) h+='<div class="actions" style="margin-top:12px"><button class="btn'+(isReady(mine,dCursor)?" ghost":"")+'" data-ready="'+esc(mine)+'">'+
+    (isReady(mine,dCursor)?"Reprendre mes déclarations":"J’ai terminé mes déclarations")+'</button></div>';
+  h+='</div>';
+  h+='<p class="note" style="margin:14px 0 8px">Choisissez qui déclare, la nature, puis tapez les jours sur le calendrier. Un jour déjà posé se retire en le tapant à nouveau.</p>';
+  h+='<label class="f">Je déclare pour</label><div class="chips">'+IDS.map(id=>
+      '<button class="chip" style="--sc:'+col(id)+'" data-dwho="'+id+'" aria-pressed="'+(dTarget===id)+'">'+id+(me&&me.id===id?" (vous)":"")+'</button>').join("")+'</div>';
+  h+='<label class="f">Nature</label><div class="chips">'+Object.entries(BRUSH).map(([k,o])=>
+      '<button class="chip '+o.css+'" data-dbrush="'+k+'" aria-pressed="'+(dBrush===k)+'">'+(k==="souhait"?"★ ":"")+o.label+'</button>').join("")+'</div>';
+  if(dBrush==="absence") h+='<label class="f">Motif</label><div class="chips">'+Object.entries(MOTIFS).map(([k,l])=>
+      '<button class="chip" data-dtype="'+k+'" aria-pressed="'+(dType===k)+'">'+l+'</button>').join("")+'</div>';
+  h+='<label class="switch"><input type="checkbox" id="rangeT"'+(rangeMode?" checked":"")+'> Plage : taper le premier puis le dernier jour</label>';
+  if(rangeMode&&rangeAnchor) h+='<p class="note" style="margin-top:6px">Début choisi : '+esc(fmtLong(rangeAnchor))+'. Tapez le dernier jour.</p>';
+
+  h+='<div class="row" style="margin-top:14px"><button class="iconbtn" data-dnav="-1" aria-label="Mois précédent">'+ICON.prev+'</button>'+
+     '<span class="main t" style="text-align:center;text-transform:capitalize">'+MONTHS[p[1]-1]+" "+p[0]+'</span>'+
+     '<button class="iconbtn" data-dnav="1" aria-label="Mois suivant">'+ICON.next+'</button></div>';
+  h+='<div class="dows" style="margin-top:8px">'+DOWS.map(d=>"<span>"+d+"</span>").join("")+'</div><div class="grid">';
+  for(let i=0;i<dow(first);i++) h+='<div class="dcell empty"></div>';
+  for(let i=0;i<nDays;i++){
+    const k=add(first,i), st=dayStatus(k,dTarget), onCall=effective(k)===dTarget;
+    const others=IDS.filter(id=>id!==dTarget&&declsOn(k,id,"souhait").length).length;
+    const cls=["dcell"]; if(st) cls.push("s-"+st); if(k===t) cls.push("today"); if(k<t) cls.push("past");
+    if(rangeMode&&rangeAnchor===k) cls.push("anchor");
+    const lbl=fmtLong(k)+(st?", "+KINDS[st].short:"")+(onCall?", astreinte":"");
+    h+='<button class="'+cls.join(" ")+'" data-dday="'+k+'" aria-label="'+esc(lbl)+'">'+
+       '<span class="d num">'+(i+1)+'</span>'+
+       (onCall?'<span class="oc">astreinte</span>':"")+
+       (others?'<span class="oth">★'+others+'</span>':"")+'</button>';
+  }
+  h+='</div>';
+  h+='<div class="keys"><span><i class="s-souhait"></i>Souhait</span><span><i class="s-indispo"></i>Indispo</span><span><i class="s-absence"></i>Absence</span><span><i class="oc-key"></i>Vous êtes d’astreinte</span><span>★ souhaits des autres</span></div>';
+
+  /* récapitulatif du mois pour toute l'équipe */
+  const last=add(first,nDays-1), sum={};
+  IDS.forEach(id=>sum[id]={souhait:0,indispo:0,absence:0,astreinte:0});
+  for(let k=first;k<=last;k=add(k,1)){
+    IDS.forEach(id=>{ const st=dayStatus(k,id); if(st) sum[id][st]++; });
+    const w=effective(k); if(w&&sum[w]) sum[w].astreinte++;
+  }
+  h+='<section class="block"><h2>Le mois pour l’équipe</h2><div class="list">'+IDS.map(id=>
+      '<button class="row" style="--sc:'+col(id)+'" data-dwho="'+id+'"><span class="dot"></span><span class="main"><span class="t">'+id+'</span><br><span class="s">'+
+      (sum[id].souhait?sum[id].souhait+" j de souhaits · ":"")+(sum[id].indispo?sum[id].indispo+" j indispo · ":"")+(sum[id].absence?sum[id].absence+" j d’absence · ":"")+
+      sum[id].astreinte+" j d’astreinte · "+(isReady(id,dCursor)?"déclarations terminées":"déclarations en cours")+"</span></span>"+
+      (dTarget===id?'<span class="tag">en cours</span>':"")+'</button>').join("")+'</div></section>';
+
+  /* périodes déclarées, pour ajouter une précision ou vérifier */
+  const list=Object.entries(allDecls()).map(([id,d])=>Object.assign({id},d))
+    .filter(d=>(showPast||d.end>=t) && (!whoFilter||d.surgeon===whoFilter))
+    .sort((a,b)=>a.start<b.start?-1:1);
+  h+='<section class="block"><h2>Périodes déclarées</h2>'+
+     '<div class="chips" style="margin-bottom:10px"><button class="chip" data-wf="" aria-pressed="'+(!whoFilter)+'">Tous</button>'+
+     IDS.map(id=>'<button class="chip" style="--sc:'+col(id)+'" data-wf="'+id+'" aria-pressed="'+(whoFilter===id)+'">'+id+'</button>').join("")+'</div>';
+  if(!list.length) h+='<p class="note">Rien de déclaré pour l’instant.</p>';
+  else h+='<div class="list">'+list.slice(0,40).map(d=>{
+      const n=diff(d.end,d.start)+1;
+      const range=d.start===d.end?fmtLong(d.start):"du "+fmtShort(d.start)+" au "+fmtShort(d.end);
+      let hits=0; for(let k=d.start;k<=d.end;k=add(k,1)) if(effective(k)===d.surgeon) hits++;
+      return '<button class="row'+(hits&&d.kind==="absence"?" alert":"")+'" style="--sc:'+col(d.surgeon)+'" data-decl="'+esc(d.id)+'"><span class="dot"></span><span class="main">'+
+        '<span class="t">'+d.surgeon+'</span> <span class="s">'+esc(d.kind==="absence"?(MOTIFS[d.type]||"Absence"):KINDS[d.kind].label)+'</span><br>'+
+        '<span class="s">'+esc(range)+' ('+n+' j)'+(d.note?" · "+esc(d.note):"")+'</span>'+
+        (hits&&d.kind!=="souhait"?'<br><span class="s" style="color:'+(d.kind==="absence"?"var(--danger)":"var(--warn)")+';font-weight:700">'+hits+' astreinte'+(hits>1?"s":"")+' à revoir</span>':"")+
+        (hits&&d.kind==="souhait"?'<br><span class="s">'+hits+' astreinte'+(hits>1?"s":"")+' attribuée'+(hits>1?"s":"")+'</span>':"")+
+        '</span></button>';
+    }).join("")+'</div>';
+  h+='<label class="switch"><input type="checkbox" id="pastT"'+(showPast?" checked":"")+'> Afficher les périodes passées</label>';
+  if(canWrite()) h+='<div class="actions"><button class="btn ghost" data-act="mydecl">Saisir une période avec un motif et une précision</button></div>';
+  h+=syncLine()+'</section>';
+  v.innerHTML=h;
+}
+async function tapDay(k){
+  if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+  if(rangeMode){
+    if(!rangeAnchor){ rangeAnchor=k; render(); return; }
+    const a=rangeAnchor; rangeAnchor=null;
+    const ok=await applyRange(dTarget,dBrush,dType,a,k);
+    if(ok) toast(dBrush==="clear"?"Période effacée.":"Noté pour "+dTarget+" : "+BRUSH[dBrush].label.toLowerCase()+" du "+fmtShort(a<k?a:k)+" au "+fmtShort(a<k?k:a)+".");
+    return;
+  }
+  const st=dayStatus(k,dTarget);
+  const kind=(dBrush!=="clear"&&st===dBrush)?"clear":dBrush;
+  const ok=await applyRange(dTarget,kind,dType,k,k);
+  if(ok) toast(kind==="clear"?"Effacé le "+fmtShort(k)+"." : "Noté pour "+dTarget+" : "+BRUSH[kind].label.toLowerCase()+" le "+fmtShort(k)+".");
+}
+
+/* ===================== Bilan ===================== */
+function renderStats(){
+  const v=document.getElementById("v-bilan");
+  const s0=statYear+"-01-01", n=diff((statYear+1)+"-01-01",s0);
+  const st={}; IDS.forEach(id=>st[id]={sem:0,we:0,abs:0,rep:0,wish:0});
+  for(let i=0;i<n;i++){
+    const k=add(s0,i), w=dow(k), who=effective(k);
+    if(who){ if(w<=3) st[who].sem++; if(w===5) st[who].we++;
+      const o=state.overrides[k]; if(o&&st[o.surgeon]&&(w<=3||w===5)) st[o.surgeon].rep++;
+      if(statusOf(k,who)==="souhait"&&(w<=3||w===5)) st[who].wish++; }
+    if(w<=4) declsOn(k,null,"absence").forEach(d=>{ if(st[d.surgeon]) st[d.surgeon].abs++; });
+  }
+  const max=Math.max(1,...IDS.map(id=>st[id].sem+st[id].we*3));
+  let h='<p class="note" style="margin:4px 0 12px">Astreintes réellement assurées, remplacements compris. Un week-end compte pour trois jours dans la barre.</p><div class="list">';
+  IDS.forEach(id=>{ const x=st[id], tot=x.sem+x.we*3;
+    h+='<div class="stat" style="--sc:'+col(id)+'"><span class="ini">'+id+'</span><div><div class="bar"><span style="width:'+(tot/max*100)+'%"></span></div>'+
+      '<div class="s num">'+x.sem+" soir"+(x.sem>1?"s":"")+" de semaine, "+x.we+" week-end"+(x.we>1?"s":"")+(x.rep?", dont "+x.rep+" remplacement"+(x.rep>1?"s":""):"")+
+      "<br>"+x.abs+" jour"+(x.abs>1?"s":"")+" ouvré"+(x.abs>1?"s":"")+" d’absence"+(x.wish?", "+x.wish+" sur souhait":"")+'</div></div>'+
+      '<span class="n num">'+tot+'</span></div>';
+  });
+  h+='</div>'+syncLine();
+  v.innerHTML=h;
+}
+
+/* ===================== Journal ===================== */
+function renderJournal(){
+  const v=document.getElementById("v-journal");
+  const authors=[...new Set(state.journal.map(e=>e.by))];
+  let h = referent()
+    ? '<div class="row" style="--sc:'+col(referent())+';margin:4px 0 12px"><span class="dot"></span><span class="main"><span class="t">'+esc(referent())+' est référent du planning</span><br><span class="s">Chaque modification faite avec le code du service est tracée ici, avec son auteur.</span></span></div>'
+    : '<p class="note" style="margin:4px 0 12px">Chaque modification faite avec le code du service est tracée ici, avec son auteur.</p>';
+  if(authors.length>1) h+='<div class="chips" style="margin-bottom:12px"><button class="chip" data-jf="" aria-pressed="'+(!jFilter)+'">Tous</button>'+
+    authors.map(a=>'<button class="chip" style="--sc:'+col(a)+'" data-jf="'+esc(a)+'" aria-pressed="'+(jFilter===a)+'">'+esc(a)+'</button>').join("")+'</div>';
+  const list=state.journal.filter(e=>!jFilter||e.by===jFilter);
+  if(!list.length) h+='<p class="note">Aucune modification pour le moment.</p>';
+  else h+='<div class="list">'+list.map(e=>'<div class="row" style="--sc:'+col(e.by)+'"><span class="dot"></span><span class="main"><span class="t">'+esc(e.by)+'</span> <span class="s">'+esc(stamp(e.at))+'</span><br><span class="s">'+esc(e.text)+'</span></span></div>').join("")+'</div>';
+  h+='<div class="actions"><button class="btn ghost" data-act="gate">'+(canWrite()?"Changer d’identité ou de code":"Entrer le code du service")+'</button></div>'+syncLine();
+  v.innerHTML=h;
+}
+
+/* ===================== Réglages ===================== */
+let pIdx=null;                 /* version de rotation affichée dans les réglages */
+function shareLink(){
+  const base=location.origin+location.pathname;
+  const d=dev();
+  return d.sync ? base+"#sync="+encodeURIComponent(d.sync) : base;
+}
+function renderSettings(){
+  const v=document.getElementById("v-regl");
+  const c=state.config, d=dev();
+  const periods=c.periods||[];
+  if(pIdx===null||pIdx>=periods.length) pIdx=Math.max(0,periods.indexOf(currentPeriod()));
+  const per=periods[pIdx];
+
+  let h='<section class="block" style="margin-top:4px"><h2>Partage</h2>';
+  h+='<p class="note">'+esc(Store.label())+'</p>';
+  if(Store.mode==="claude") h+='<p class="note">Pour que des personnes sans compte Claude y accèdent, hébergez le fichier de l’application et renseignez un serveur ci-dessous.</p>';
+  h+='<label class="f" for="sUrl">Serveur de synchronisation (Firebase Realtime Database)</label>'+
+     '<input type="url" id="sUrl" placeholder="https://mon-service-default-rtdb.europe-west1.firebasedatabase.app" value="'+esc(d.sync||"")+'">'+
+     '<div class="actions"><button class="btn" data-act="savesync">Connecter ce serveur</button>'+
+     (d.sync?'<button class="btn ghost" data-act="copylink">Copier le lien à envoyer à l’équipe</button><button class="btn ghost" data-act="dropsync">Se déconnecter du serveur</button>':"")+'</div>';
+  h+='<details><summary>Mettre l’application en ligne pour tout le service</summary><ol>'+
+     '<li>Déposez le fichier <code>planning-astreintes.html</code> sur un hébergement gratuit : Netlify Drop (glisser-déposer du dossier) ou GitHub Pages.</li>'+
+     '<li>Créez un projet sur console.firebase.google.com, ajoutez une <em>Realtime Database</em> (gratuite), notez son URL et collez-la ci-dessus.</li>'+
+     '<li>Dans les règles de la base, autorisez lecture et écriture : <code>{"rules":{".read":true,".write":true}}</code>. Le code du service protège l’usage, pas la base : n’y mettez aucune donnée patient.</li>'+
+     '<li>Envoyez à l’équipe le lien obtenu avec « Copier le lien », plus le code du service. Sur iPhone et Android : Partager puis « Sur l’écran d’accueil » pour l’avoir comme une application.</li></ol></details>';
+  h+='<div class="actions"><button class="btn ghost" data-act="export">Exporter les données (JSON)</button><button class="btn ghost" data-act="import">Importer des données</button></div></section>';
+
+  /* --- Équipe --- */
+  const actifs=(c.members||[]).filter(m=>!m.left), partis=(c.members||[]).filter(m=>m.left);
+  h+='<section class="block"><h2>Équipe</h2><p class="note">Ajoutez ou retirez un participant ici. Son entrée ou sa sortie prend effet à la date que vous choisissez, sans changer le planning déjà passé.</p>'+
+     '<div class="list" style="margin-top:10px">'+actifs.map(m=>
+       '<button class="row" style="--sc:'+col(m.id)+'" data-member="'+esc(m.id)+'"><span class="dot"></span><span class="main"><span class="t">'+esc(m.id)+'</span>'+
+       (m.name?' <span class="s">'+esc(m.name)+'</span>':"")+'<br><span class="s">'+esc(ruleText(m.id))+'</span></span>'+
+       (referent()===m.id?'<span class="tag">Référent</span>':'')+'</button>').join("")+'</div>'+
+     '<div class="actions"><button class="btn" data-act="newmember">Ajouter un participant</button></div>';
+  if(partis.length) h+='<p class="note" style="margin-top:14px">Anciens participants, gardés pour l’historique :</p><div class="list" style="margin-top:8px">'+
+     partis.map(m=>'<button class="row" style="--sc:'+col(m.id)+';opacity:.7" data-member="'+esc(m.id)+'"><span class="dot"></span><span class="main"><span class="t">'+esc(m.id)+'</span>'+(m.name?' <span class="s">'+esc(m.name)+'</span>':"")+'</span><span class="s">Parti</span></button>').join("")+'</div>';
+  h+='</section>';
+
+  /* --- Rotation --- */
+  h+='<section class="block"><h2>Tour de référence</h2>'+
+     '<p class="note">Il ne remplit pas le calendrier : il dit qui est titulaire de chaque créneau et sert à équilibrer la répartition. Le planning se construit à partir des déclarations, mois par mois.</p>';
+  if(periods.length>1) h+='<p class="note" style="margin-top:6px">Versions successives du tour. Chacune s’applique à partir de sa date.</p><div class="chips" style="margin:8px 0 12px">'+
+     periods.map((x,i)=>'<button class="chip" data-period="'+i+'" aria-pressed="'+(i===pIdx)+'">'+esc(fmtShort(x.from))+" "+x.from.slice(0,4)+'</button>').join("")+'</div>';
+  if(per){
+    h+='<p class="note">En vigueur à partir du '+esc(fmtFull(per.from))+(periods[pIdx+1]?", jusqu’au "+esc(fmtFull(add(periods[pIdx+1].from,-1))):", sans fin")+'.</p>';
+    h+='<div class="list" style="margin-top:10px">'+SLOTS.map(sl=>{
+        const o=slotList(per,sl.k);
+        return '<button class="row" data-rot="'+sl.k+'"><span class="main"><span class="t">'+sl.label+'</span><br><span class="s">'+
+          (o.length?"titulaire"+(o.length>1?"s : ":" : ")+esc(o.join(" → ")):"personne")+'</span></span><span class="s">Modifier</span></button>';
+      }).join("")+'</div>';
+    h+='<div class="actions"><button class="btn ghost" data-act="newperiod">Nouvelle version à partir d’une date</button>'+
+       (periods.length>1?'<button class="btn danger" data-act="delperiod">Supprimer cette version</button>':"")+'</div>';
+  }
+  h+='</section>';
+
+  /* --- Aperçu --- */
+  const ref=(c.start&&c.start>todayKey())?c.start:todayKey();
+  let prevM="",prevW="";
+  for(let i=0;i<4;i++){ const k=add(mondayOf(ref),i*7), w=planned(k);
+    prevM+='<div class="row" style="--sc:'+col(w)+'"><span class="dot"></span><span class="main">Lundi '+esc(fmtShort(k))+'</span><span class="tag">'+(w||"—")+'</span></div>'; }
+  for(let i=0;i<5;i++){ const f=add(fridayOf(ref),i*7), w=planned(f);
+    prevW+='<div class="row" style="--sc:'+col(w)+'"><span class="dot"></span><span class="main">Week-end du '+esc(fmtShort(f))+'</span><span class="tag">'+(w||"—")+'</span></div>'; }
+  h+='<section class="block"><h2>Aperçu des prochaines semaines</h2><div class="list">'+prevM+prevW+'</div></section>';
+
+  /* --- Début --- */
+  h+='<section class="block"><h2>Début du planning</h2><p class="note">Aucune astreinte n’est calculée avant cette date. Le planning n’a pas de fin.</p>'+
+     '<label class="switch"><input type="checkbox" id="noStart"'+(c.start?"":" checked")+'> Aucune date de début</label>'+
+     (c.start?'<label class="f" for="sStart">Premier jour</label><input type="date" id="sStart" value="'+c.start+'">':"")+'</section>';
+
+  h+='<section class="block"><h2>Répartition</h2><p class="note">Une fois les déclarations faites, '+(referent()?esc(referent())+" lance":"le référent lance")+' la répartition d’un mois. Elle reste modifiable jour par jour depuis le planning.</p>'+
+     '<div class="actions"><button class="btn" data-act="plan"'+(canWrite()?"":' disabled style="opacity:.5"')+'>Ouvrir la répartition</button></div></section>';
+  h+='<section class="block"><h2>Code du service</h2><p class="note">'+(state.access
+      ? "Code en place"+(state.access.by?", défini par "+esc(state.access.by):"")+(state.access.at?" le "+esc(stamp(state.access.at)):"")+"."
+      : "Aucun code défini pour l’instant.")+'</p>'+
+     '<div class="actions"><button class="btn ghost" data-act="newcode"'+(canWrite()||!state.access?"":' disabled style="opacity:.5"')+'>'+(state.access?"Modifier le code":"Créer le code")+'</button></div></section>'+syncLine();
+  v.innerHTML=h;
+}
+
+/* --- modification de l'équipe et des rotations --- */
+function cloneConfig(){ return JSON.parse(JSON.stringify(state.config)); }
+function nextMonday(){ const t=todayKey(); return add(mondayOf(t),7); }
+/* renvoie (en créant si besoin) la version de rotation qui commence à cette date */
+function periodAt(c,from){
+  const ps=c.periods;
+  for(const p of ps) if(p.from===from) return p;
+  let base=null; ps.forEach(p=>{ if(p.from<=from) base=p; });
+  const np = base ? JSON.parse(JSON.stringify(base)) : {weekday:{"0":[],"1":[],"2":[],"3":[]},weekend:[]};
+  np.from=from;
+  /* on garde la cadence des week-ends de la version précédente */
+  if(base) np.weekendFrom = base.weekendFrom || base.from;
+  ps.push(np); ps.sort((a,b)=>a.from<b.from?-1:1);
+  return np;
+}
+/* ===================== Feuilles ===================== */
+const sheet=document.getElementById("sheet"), scrim=document.getElementById("scrim");
+let ctx=null;
+function openSheet(html,c){ sheet.innerHTML='<div class="grab"></div>'+html; ctx=c; sheet.classList.add("open"); scrim.classList.add("open"); sheet.scrollTop=0; }
+function closeSheet(){ sheet.classList.remove("open"); scrim.classList.remove("open"); ctx=null; }
+
+function dayHTML(k){
+  const sl=slotOf(k), who=effective(k), we=sl==="we", st=who?statusOf(k,who):null;
+  const ref=planned(k), sug=suggestion(k), u=unitOf(k);
+  let h='<h3>'+esc(we?"Week-end du "+fmtShort(fridayOf(k)):fmtLong(k))+'</h3>';
+  if(!sl){
+    h+='<p class="note">Hors planning'+(state.config.start?" : les astreintes démarrent le "+esc(fmtFull(state.config.start)):"")+'.</p>';
+  } else {
+    h+='<p class="note">'+(we?esc(fmtLong(k))+", astreinte du vendredi 18h au dimanche":"Astreinte de semaine")+'</p>';
+    if(who){
+      h+='<div class="oncall'+(st==="absence"?" bad":"")+'" style="--sc:'+col(who)+'"><div class="big">'+esc(who)+'</div>'+
+         '<div class="s">'+(isAuto(k)?"Attribué par la répartition":"Choix manuel")+
+         (st==="souhait"?", sur son souhait":"")+(ref&&ref!==who?" · tour de référence : "+esc(ref):"")+'</div>'+
+         (st==="absence"?'<div class="warn">'+esc(who)+' est absent ce jour.'+(sug?" Proposition : "+esc(sug.id)+".":"")+'</div>':"")+
+         (st==="indispo"?'<div class="warn" style="color:var(--warn)">'+esc(who)+' s’est déclaré indisponible.'+(sug?" Proposition : "+esc(sug.id)+".":"")+'</div>':"")+'</div>';
+    } else {
+      h+='<div class="oncall todo"><div class="big">?</div><div class="s">Astreinte encore à attribuer'+
+         (sug?" · proposition : "+esc(sug.id)+" ("+esc(sug.why)+")":" · personne de disponible")+
+         (ref?" · tour de référence : "+esc(ref):"")+'</div></div>';
+    }
+    const order={souhait:0,dispo:1,indispo:2,absence:3};
+    const cands=IDS.slice().sort((a2,b2)=>order[statusOf(k,a2)]-order[statusOf(k,b2)] || (a2<b2?-1:1));
+    const pr=periodFor(k); const tit=pr?slotList(pr,sl):[];
+    h+='<label class="f">Astreinte assurée par</label><div class="list">'+cands.map(id=>{
+        const s2=statusOf(k,id);
+        const tagTxt={souhait:"Volontaire",dispo:"Disponible",indispo:"Indisponible",absence:"Absent"}[s2];
+        const tagCol={souhait:col(id),dispo:"var(--muted)",indispo:"var(--warn)",absence:"var(--danger)"}[s2];
+        return '<button class="row" style="--sc:'+col(id)+(s2==="absence"?";opacity:.55":"")+'" data-pick="'+esc(id)+'" aria-pressed="'+(who===id)+'">'+
+          '<span class="dot"></span><span class="main"><span class="t">'+esc(id)+'</span>'+
+          (who===id?' <span class="s">d’astreinte</span>':(tit.indexOf(id)>=0?' <span class="s">titulaire</span>':""))+'</span>'+
+          '<span class="tag" style="--sc:'+tagCol+'">'+(s2==="souhait"?"★ ":"")+tagTxt+'</span></button>';
+      }).join("")+
+      (who?'<button class="row" data-pick="none"><span class="dot"></span><span class="main"><span class="t">Retirer l’attribution</span><br><span class="s">le jour repasse à attribuer</span></span></button>':"")+
+      '</div>';
+    if(we) h+='<label class="switch"><input type="checkbox" id="wholeWE" checked> Appliquer à tout le week-end</label>';
+  }
+  h+='<label class="f">Déclarer pour ce jour</label><div class="list">'+IDS.map(id=>{
+      const d=declsOn(k,id)[0];
+      return d
+        ? '<button class="row" style="--sc:'+col(id)+'" data-decl="'+esc(d.id)+'"><span class="dot"></span><span class="main"><span class="t">'+esc(id)+'</span> <span class="s">'+esc(d.kind==="absence"?(MOTIFS[d.type]||"Absence"):KINDS[d.kind].label)+", jusqu’au "+esc(fmtShort(d.end))+'</span></span><span class="tag" style="--sc:'+(d.kind==="souhait"?col(id):d.kind==="indispo"?"var(--warn)":"var(--danger)")+'">'+KINDS[d.kind].short+'</span></button>'
+        : '<button class="row" style="--sc:'+col(id)+'" data-newfor="'+esc(id)+'"><span class="dot"></span><span class="main"><span class="t">'+esc(id)+'</span> <span class="s">rien de déclaré</span></span><span class="s">Déclarer</span></button>';
+    }).join("")+'</div>';
+  if(!canWrite()) h+='<p class="note" style="margin-top:12px">Lecture seule. Entrez le code du service pour modifier.</p>';
+  h+='<div class="actions"><button class="btn ghost" data-act="close">Fermer</button></div>';
+  return h;
+}
+const openDay = k => openSheet(dayHTML(k),{kind:"day",k:k});
+
+function declHTML(c){
+  const d=c.d, editing=!!c.id;
+  let h='<h3>'+(editing?"Modifier la déclaration":"Nouvelle déclaration")+'</h3>'+
+    '<p class="note">Absences, jours où vous ne pouvez pas prendre d’astreinte, et astreintes que vous souhaitez prendre.</p>';
+  h+='<label class="f">Chirurgien</label><div class="chips">'+IDS.map(id=>'<button class="chip" style="--sc:'+col(id)+'" data-fs="'+id+'" aria-pressed="'+(d.surgeon===id)+'">'+id+'</button>').join("")+'</div>';
+  h+='<label class="f">Nature</label><div class="chips">'+Object.entries(KINDS).map(([k,o])=>'<button class="chip" data-fk="'+k+'" aria-pressed="'+(d.kind===k)+'">'+o.label+'</button>').join("")+'</div>';
+  if(d.kind==="absence") h+='<label class="f">Motif</label><div class="chips">'+Object.entries(MOTIFS).map(([k,l])=>'<button class="chip" data-ft="'+k+'" aria-pressed="'+(d.type===k)+'">'+l+'</button>').join("")+'</div>';
+  h+='<div class="two"><div><label class="f" for="fStart">Du</label><input type="date" id="fStart" value="'+d.start+'"></div>'+
+     '<div><label class="f" for="fEnd">Au (inclus)</label><input type="date" id="fEnd" value="'+d.end+'" min="'+d.start+'"></div></div>';
+  h+='<label class="f" for="fNote">Précision (facultatif)</label><input type="text" id="fNote" maxlength="80" value="'+esc(d.note||"")+'" placeholder="Ex. congrès, ou « je prends volontiers ce WE »">';
+  h+='<div class="actions"><button class="btn" data-act="savedecl">Enregistrer</button>'+
+     (editing?'<button class="btn danger" data-act="deldecl">Supprimer</button>':"")+
+     '<button class="btn ghost" data-act="close">Annuler</button></div>';
+  return h;
+}
+function openDecl(id,pre){
+  if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+  const base={surgeon:(me&&IDS.indexOf(me.id)>=0?me.id:null),kind:"absence",type:"conges",start:todayKey(),end:todayKey(),note:""};
+  const d = id ? Object.assign({},allDecls()[id]) : Object.assign(base,pre||{});
+  openSheet(declHTML({id:id,d:d}),{kind:"decl",id:id,d:d,back:ctx&&ctx.kind==="day"?ctx.k:null});
+}
+function openMonthPicker(){
+  const y=Number(cursor.slice(0,4));
+  let h='<h3>Aller à</h3><div class="row" style="margin-top:12px"><button class="iconbtn" data-y="'+(y-1)+'">'+ICON.prev+'</button>'+
+    '<span class="main t num" style="text-align:center">'+y+'</span><button class="iconbtn" data-y="'+(y+1)+'">'+ICON.next+'</button></div>'+
+    '<div class="months">'+MONTHS_SHORT.map((m,i)=>'<button class="chip" data-ym="'+y+"-"+pad(i+1)+'" aria-pressed="'+(cursor===y+"-"+pad(i+1))+'">'+m+'</button>').join("")+'</div>'+
+    '<div class="actions"><button class="btn ghost" data-act="close">Fermer</button></div>';
+  openSheet(h,{kind:"pick"});
+}
+/* renomme un participant dans les déclarations et les remplacements déjà enregistrés */
+async function renameRefs(oldId,newId){
+  for(const [i,d] of Object.entries(allDecls())){
+    if(d.surgeon===oldId) await writeDecl(i,Object.assign({},d,{surgeon:newId}));
+  }
+  for(const [k,o] of Object.entries(Object.assign({},state.overrides))){
+    if(o.surgeon!==oldId && o.planned!==oldId) continue;
+    const n=Object.assign({},o,{surgeon:o.surgeon===oldId?newId:o.surgeon, planned:o.planned===oldId?newId:o.planned});
+    if(await guard(()=>Store.put("remplacements",k,n))) state.overrides[k]=n;
+  }
+  if(me&&me.id===oldId){ me={id:newId,label:me.label===oldId?newId:me.label}; const dv=dev(); dv.me=me; setDev(dv); }
+  if(dTarget===oldId) dTarget=newId;
+  if(whoFilter===oldId) whoFilter=newId;
+  Store.saveLocal();
+}
+
+/* --- feuille de répartition --- */
+function planSheetHTML(c){
+  const m=c.month, mp=m.split("-").map(Number), ms=monthStats(m), nReady=readyCount(m);
+  const modes=[{k:"fill",l:"Ne remplir que les jours vides"},{k:"auto",l:"Refaire la répartition, garder les choix manuels"},{k:"all",l:"Tout recalculer"}];
+  let h='<h3>Répartition de '+MONTHS[mp[1]-1]+" "+mp[0]+'</h3>';
+  h+='<div class="row" style="margin-top:12px"><button class="iconbtn" data-pnav="-1" aria-label="Mois précédent">'+ICON.prev+'</button>'+
+     '<span class="main s" style="text-align:center">'+ms.total+" unité"+(ms.total>1?"s":"")+" d’astreinte · "+ms.open+" à attribuer · "+nReady+"/"+IDS.length+' ont déclaré</span>'+
+     '<button class="iconbtn" data-pnav="1" aria-label="Mois suivant">'+ICON.next+'</button></div>';
+  if(referent() && me && me.id!==referent())
+    h+='<p class="note" style="margin-top:10px">La répartition est normalement lancée par '+esc(referent())+', référent du planning. Vous pouvez le faire, votre nom sera inscrit au journal.</p>';
+  if(nReady<IDS.length)
+    h+='<p class="note" style="margin-top:10px">'+(IDS.length-nReady)+' participant'+((IDS.length-nReady)>1?"s n’ont":" n’a")+' pas terminé ses déclarations : '+
+       esc(IDS.filter(id=>!isReady(id,m)).join(", "))+'.</p>';
+  h+='<label class="f">Façon de procéder</label><div class="list">'+modes.map(x=>
+     '<button class="row" data-pmode="'+x.k+'" aria-pressed="'+(c.mode===x.k)+'"><span class="dot" style="--sc:'+(c.mode===x.k?"var(--primary)":"var(--line)")+'"></span><span class="main t">'+x.l+'</span></button>').join("")+'</div>';
+  if(!c.plan){
+    h+='<div class="actions"><button class="btn" data-act="pcalc">Calculer la répartition</button>'+
+       '<button class="btn danger" data-act="pclear">Vider le mois</button>'+
+       '<button class="btn ghost" data-act="close">Fermer</button></div>';
+    return h;
+  }
+  const pl=c.plan;
+  h+='<div class="board" style="margin-top:16px"><div class="t">'+pl.changed+" unité"+(pl.changed>1?"s":"")+" attribuée"+(pl.changed>1?"s":"")+'</div>'+
+     '<div class="s">'+pl.wishOk+" souhait"+(pl.wishOk>1?"s":"")+" honoré"+(pl.wishOk>1?"s":"")+" sur "+pl.wishTotal+
+     (pl.empty?" · "+pl.empty+" sans candidat":"")+(pl.forced?" · "+pl.forced+" malgré une indisponibilité":"")+'</div></div>';
+  h+='<label class="f">Proposition</label><div class="list">'+pl.result.map(r=>{
+      const lbl=r.u.we?"Week-end du "+fmtShort(r.u.anchor):fmtLong(r.u.days[0]);
+      const bad=r.empty||r.forced||r.absent;
+      return '<div class="row'+(bad?" alert":"")+'" style="--sc:'+col(r.id)+'"><span class="dot"></span><span class="main"><span class="t">'+
+        esc(r.id||"à attribuer")+'</span> <span class="s">'+esc(lbl)+'</span><br><span class="s">'+esc(r.why||"")+'</span></span>'+
+        (r.kept?'<span class="tag" style="--sc:var(--muted)">inchangé</span>':(r.souhait?'<span class="tag">★ souhait</span>':""))+'</div>';
+    }).join("")+'</div>';
+  h+='<label class="f">Équilibre sur le mois</label><div class="list">'+IDS.map(id=>
+     '<div class="row" style="--sc:'+col(id)+'"><span class="dot"></span><span class="main"><span class="t">'+esc(id)+'</span><br><span class="s">'+
+     pl.per[id].w+" week-end"+(pl.per[id].w>1?"s":"")+", "+pl.per[id].d+" jour"+(pl.per[id].d>1?"s":"")+" de semaine · "+
+     "avant ce mois : "+pl.load[id].w+" WE, "+pl.load[id].d+" j sur un an</span></span></div>").join("")+'</div>';
+  h+='<div class="actions"><button class="btn" data-act="papply">Appliquer cette répartition</button>'+
+     '<button class="btn ghost" data-act="pcalc">Recalculer</button>'+
+     '<button class="btn ghost" data-act="close">Annuler</button></div>';
+  return h;
+}
+function openPlan(month){
+  if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+  const c={kind:"plan", month:month||cursor, mode:"auto", plan:null};
+  openSheet(planSheetHTML(c),c);
+}
+
+/* --- feuille participant --- */
+function memberHTML(c){
+  const m=c.m, isNew=c.isNew;
+  let h='<h3>'+(isNew?"Nouveau participant":"Participant "+esc(m.id))+'</h3>';
+  h+='<label class="f" for="mId">Initiales</label><input type="text" id="mId" maxlength="6" value="'+esc(m.id)+'" placeholder="Ex. LD">';
+  h+='<label class="f" for="mName">Nom (facultatif)</label><input type="text" id="mName" maxlength="40" value="'+esc(m.name||"")+'" placeholder="Ex. Dr Lefèvre">';
+  h+='<label class="f">Couleur</label><div class="chips">'+Array.from({length:PALETTE_N},(_,i)=>
+     '<button class="chip" data-mcol="'+i+'" aria-pressed="'+(m.color===i)+'" style="--sc:var(--p'+i+');min-width:44px">'+(m.color===i?"✓":"&nbsp;")+'</button>').join("")+'</div>';
+  h+='<label class="switch"><input type="checkbox" id="mRef2"'+(c.isRef?" checked":"")+'> Référent du planning</label>';
+  if(isNew||c.join){
+    h+='<label class="f" for="mFrom">Entre dans la rotation le</label><input type="date" id="mFrom" value="'+(c.from||nextMonday())+'">';
+    h+='<label class="f">Astreintes assurées</label><div class="chips">'+SLOTS.map(sl=>
+       '<button class="chip" data-mslot="'+sl.k+'" aria-pressed="'+(c.slots.indexOf(sl.k)>=0)+'">'+sl.label+'</button>').join("")+'</div>'+
+       '<p class="note" style="margin-top:6px">Il sera ajouté en fin de tour pour chaque astreinte cochée. Laissez tout décoché pour un participant sans astreinte.</p>';
+  }
+  h+='<div class="actions"><button class="btn" data-act="savemember">Enregistrer</button>';
+  if(!isNew){
+    h+= c.join ? '<button class="btn ghost" data-act="canceljoin">Annuler l’ajout à la rotation</button>'
+               : '<button class="btn ghost" data-act="joinrota">Ajouter à une astreinte</button>';
+    h+='<button class="btn danger" data-act="leaveteam">Retirer de l’équipe</button>';
+  }
+  h+='<button class="btn ghost" data-act="close">Annuler</button></div>';
+  return h;
+}
+function openMember(id){
+  if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+  const m = id ? Object.assign({},memberOf(id)) : {id:"",name:"",color:(state.config.members||[]).length%PALETTE_N,left:false};
+  openSheet(memberHTML({m:m,isNew:!id,isRef:referent()===id,slots:[],join:!id,from:nextMonday()}),
+            {kind:"mem",orig:id,m:m,isNew:!id,isRef:referent()===id,slots:[],join:!id,from:nextMonday()});
+}
+function openLeave(id){
+  const c={kind:"leave",id:id,from:nextMonday()};
+  openSheet('<h3>Retirer '+esc(id)+' de l’équipe</h3>'+
+    '<p class="note">Le planning passé ne change pas. À partir de la date choisie, '+esc(id)+' sort des tours d’astreinte et n’est plus proposé dans les listes.</p>'+
+    '<label class="f" for="lFrom">Sortie effective le</label><input type="date" id="lFrom" value="'+c.from+'">'+
+    '<div class="actions"><button class="btn danger" data-act="doleave">Retirer de l’équipe</button><button class="btn ghost" data-act="close">Annuler</button></div>',c);
+}
+/* --- feuille rotation d'un créneau --- */
+function rotHTML(c){
+  const list=c.list, dispo=IDS.filter(id=>list.indexOf(id)<0);
+  let h='<h3>'+esc(c.label)+'</h3><p class="note">Titulaires de ce créneau, dans l’ordre du tour de référence. '+(list.length>1?"Chacun revient 1 semaine sur "+list.length+".":(list.length===1?"La même personne toutes les semaines.":"Personne pour l’instant."))+'</p>';
+  h+='<div class="order" style="margin-top:12px">'+list.map((id,i)=>
+     '<div class="row" style="--sc:'+col(id)+'"><span class="dot"></span><span class="main t">'+(i+1)+". "+esc(id)+'</span>'+
+     '<button class="iconbtn" data-rmv="'+i+'" data-dir="-1" aria-label="Monter"'+(i===0?" disabled":"")+'>'+ICON.up+'</button>'+
+     '<button class="iconbtn" data-rmv="'+i+'" data-dir="1" aria-label="Descendre"'+(i===list.length-1?" disabled":"")+'>'+ICON.down+'</button>'+
+     '<button class="iconbtn" data-rdel="'+i+'" aria-label="Retirer">✕</button></div>').join("")+'</div>';
+  if(dispo.length) h+='<label class="f">Ajouter</label><div class="chips">'+dispo.map(id=>'<button class="chip" style="--sc:'+col(id)+'" data-radd="'+esc(id)+'">'+esc(id)+'</button>').join("")+'</div>';
+  h+='<div class="actions"><button class="btn" data-act="saverot">Enregistrer</button><button class="btn ghost" data-act="close">Annuler</button></div>';
+  return h;
+}
+function openRot(slot){
+  if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+  const per=(state.config.periods||[])[pIdx]; if(!per) return;
+  const sl=SLOTS.filter(x=>x.k===slot)[0];
+  const c={kind:"rot",slot:slot,label:sl.label+" — à partir du "+fmtShort(per.from),list:slotList(per,slot).slice()};
+  openSheet(rotHTML(c),c);
+}
+function openPeriod(){
+  if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+  const c={kind:"per",from:nextMonday()};
+  openSheet('<h3>Nouvelle version de la rotation</h3>'+
+    '<p class="note">La version en cours est recopiée et prend effet à la date choisie. Les semaines antérieures gardent la version précédente.</p>'+
+    '<label class="f" for="pFrom">À partir du</label><input type="date" id="pFrom" value="'+c.from+'">'+
+    '<div class="actions"><button class="btn" data-act="doperiod">Créer la version</button><button class="btn ghost" data-act="close">Annuler</button></div>',c);
+}
+function refreshSheet(){ if(ctx&&ctx.kind==="day") sheet.innerHTML='<div class="grab"></div>'+dayHTML(ctx.k); }
+
+/* ===================== Écran d'accès ===================== */
+const gate=document.getElementById("gate"), gateCard=document.getElementById("gateCard");
+let gateWho=null, lastCreating=null, gateAuto=false;
+function openGate(auto){ gateAuto=!!auto; gateWho = me?me.id:null; renderGate(); gate.classList.add("open"); }
+function closeGate(){ gate.classList.remove("open"); gateAuto=false; }
+function renderGate(){
+  const creating=!state.access; lastCreating=creating;
+  let h='<h2>'+(creating?"Créer le code du service":"Planning des astreintes")+'</h2>';
+  h+='<p class="note">'+(creating
+    ? "Ce code sera demandé à toute l’équipe pour modifier le planning. Choisissez-le simple, à diffuser au service."
+    : "Entrez le code du service pour modifier le planning. Sans code, il reste consultable.")+'</p>';
+  h+='<label class="f">Vous êtes</label><div class="who">'+IDS.map(id=>'<button class="chip" style="--sc:'+col(id)+'" data-gwho="'+id+'" aria-pressed="'+(gateWho===id)+'">'+id+'</button>').join("")+
+     '<button class="chip" data-gwho="AUTRE" aria-pressed="'+(gateWho==="AUTRE")+'">Autre</button></div>';
+  if(gateWho==="AUTRE") h+='<label class="f" for="gName">Votre nom</label><input type="text" id="gName" maxlength="24" value="'+esc(me&&me.id==="AUTRE"?me.label:"")+'" placeholder="Ex. secrétariat">';
+  h+='<label class="f" for="gCode">Code du service</label><input type="password" id="gCode" autocomplete="off" maxlength="24" placeholder="'+(creating?"Nouveau code":"Code")+'">';
+  if(creating) h+='<label class="f" for="gCode2">Confirmer le code</label><input type="password" id="gCode2" autocomplete="off" maxlength="24">';
+  h+='<div class="actions"><button class="btn" data-gact="ok">'+(creating?"Créer le code et ouvrir":"Déverrouiller")+'</button>'+
+     '<button class="btn ghost" data-gact="read">Consulter sans modifier</button></div>'+
+     '<p class="note" style="margin-top:18px">Chaque modification est enregistrée au nom choisi ci-dessus et visible'+(referent()?" par "+referent():"")+' dans le journal.</p>';
+  gateCard.innerHTML=h;
+}
+gate.addEventListener("click",async e=>{
+  const w=e.target.closest("[data-gwho]"); if(w){ gateWho=w.dataset.gwho; renderGate(); return; }
+  const a=e.target.closest("[data-gact]"); if(!a) return;
+  if(a.dataset.gact==="read"){ browsing=true; closeGate(); render(); return; }
+  const creating=!state.access;
+  if(!gateWho){ toast("Indiquez qui vous êtes."); return; }
+  let label=gateWho;
+  if(gateWho==="AUTRE"){ label=(document.getElementById("gName").value||"").trim(); if(!label){ toast("Indiquez votre nom."); return; } }
+  const code=(document.getElementById("gCode").value||"").trim();
+  if(code.length<3){ toast("Le code doit faire au moins 3 caractères."); return; }
+  me={id:gateWho,label:label}; const d=dev(); d.me=me; setDev(d);
+  if(creating){
+    if(code!==(document.getElementById("gCode2").value||"").trim()){ toast("Les deux codes ne correspondent pas."); return; }
+    if(await saveAccess(code,true)){ closeGate(); toast("Code créé. Diffusez-le à l’équipe."); }
+    return;
+  }
+  if(code!==state.access.code){ toast("Code incorrect."); return; }
+  unlocked=true; const dd=dev(); dd.code=code; setDev(dd);
+  closeGate(); render(); toast("Bonjour "+label+", planning déverrouillé.");
+});
+
+/* ===================== Rendu ===================== */
+function render(){
+  teamSync();
+  if(!cursor){ const t=todayKey(); cursor=((state.config.start&&state.config.start>t)?state.config.start:t).slice(0,7); }
+  renderTop();
+  document.querySelectorAll(".view").forEach(x=>x.hidden=true);
+  document.getElementById("v-"+tab).hidden=false;
+  if(tab==="mois") renderMonth();
+  else if(tab==="dispo") renderDispo();
+  else if(tab==="bilan") renderStats();
+  else if(tab==="journal") renderJournal();
+  else renderSettings();
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
+  refreshSheet();
+  const gateOpen=gate.classList.contains("open");
+  if(!unlocked && !browsing && !gateOpen) openGate(true);
+  else if(unlocked && gateOpen && gateAuto) closeGate();
+  else if(gateOpen && lastCreating!==!state.access) renderGate();
+}
+
+/* ===================== Événements ===================== */
+document.querySelector("nav.tabs").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-tab]"); if(!b) return;
+  tab=b.dataset.tab; if(tab==="regl") pIdx=null; window.scrollTo(0,0); render();
+});
+document.getElementById("topbar").addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]"); if(!b) return;
+  const a=b.dataset.act, p=cursor.split("-").map(Number);
+  if(a==="prev") cursor=key(new Date(Date.UTC(p[0],p[1]-2,1))).slice(0,7);
+  if(a==="next") cursor=key(new Date(Date.UTC(p[0],p[1],1))).slice(0,7);
+  if(a==="pickmonth"){ openMonthPicker(); return; }
+  if(a==="yprev") statYear--;
+  if(a==="ynext") statYear++;
+  if(a==="gate"){ browsing=false; openGate(); return; }
+  if(a==="newdecl"){ openDecl(null,null); return; }
+  render();
+});
+
+async function settingsAction(a){
+  if(a==="savesync"){
+    const u=(document.getElementById("sUrl").value||"").trim().replace(/\/+$/,"");
+    if(!/^https:\/\//.test(u)){ toast("L’adresse doit commencer par https://"); return; }
+    toast("Test de connexion…");
+    try{
+      const r=await fetch(u+"/planning.json",{cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      await r.json();
+    }catch(err){ toast("Serveur injoignable ou règles fermées : "+(err.message||"")); return; }
+    const d=dev(); d.sync=u; setDev(d);
+    toast("Serveur connecté. Rechargement…");
+    setTimeout(()=>location.reload(),700);
+    return;
+  }
+  if(a==="dropsync"){ if(!confirm("Revenir au stockage local de cet appareil ?")) return; const d=dev(); delete d.sync; setDev(d); location.reload(); return; }
+  if(a==="copylink"){
+    const l=shareLink();
+    try{ await navigator.clipboard.writeText(l); toast("Lien copié."); }
+    catch(e){ openSheet('<h3>Lien à partager</h3><label class="f">Copiez ce lien</label><input type="text" value="'+esc(l)+'" readonly><div class="actions"><button class="btn ghost" data-act="close">Fermer</button></div>',{kind:"link"}); }
+    return;
+  }
+  if(a==="export"){
+    const txt=JSON.stringify({config:state.config,decls:allDecls(),assign:Object.assign({},state.overrides,state.assign)},null,2);
+    const name="planning-astreintes-"+todayKey()+".json";
+    let dl=null; try{ dl=(window.claude&&window.claude.use)?await window.claude.use("downloads"):null; }catch(e){}
+    if(dl){
+      try{ await dl.save({filename:name,data:txt}); toast("Export enregistré."); }
+      catch(err){ if(!err||err.code!=="declined") toast("Export impossible ici."); }
+      return;
+    }
+    try{
+      const blob=new Blob([txt],{type:"application/json"});
+      const url=URL.createObjectURL(blob), el=document.createElement("a");
+      el.href=url; el.download=name; el.click();
+      setTimeout(()=>URL.revokeObjectURL(url),3000); toast("Export téléchargé.");
+    }catch(e){
+      openSheet('<h3>Export</h3><p class="note">Copiez ce contenu et collez-le dans un fichier .json.</p><label class="f" for="expTxt">Données</label><textarea id="expTxt" readonly>'+esc(txt)+'</textarea><div class="actions"><button class="btn ghost" data-act="close">Fermer</button></div>',{kind:"export"});
+    }
+    return;
+  }
+  if(a==="import"){
+    openSheet('<h3>Importer des données</h3><p class="note">Collez le contenu d’un fichier exporté. Les entrées existantes de même identifiant seront remplacées.</p>'+
+      '<label class="f" for="impTxt">Contenu JSON</label><textarea id="impTxt"></textarea>'+
+      '<div class="actions"><button class="btn" data-act="doimport">Importer</button><button class="btn ghost" data-act="close">Annuler</button></div>',{kind:"import"});
+    return;
+  }
+  if(a==="newcode"){ if(state.access && !canWrite()){ openGate(); return; } state.access=null; browsing=false; openGate(); return; }
+  if(a==="plan"){ openPlan(cursor); return; }
+  if(a==="newmember"){ openMember(null); return; }
+  if(a==="newperiod"){ openPeriod(); return; }
+  if(a==="delperiod"){
+    const ps=state.config.periods||[];
+    if(ps.length<2) return;
+    const per=ps[pIdx];
+    if(!confirm("Supprimer la version du "+fmtShort(per.from)+" ? La version précédente reprendra ses semaines.")) return;
+    const c=cloneConfig(); c.periods.splice(pIdx,1); pIdx=Math.max(0,pIdx-1);
+    if(await saveConfig(c,"Version de rotation du "+fmtShort(per.from)+" supprimée")) toast("Version supprimée.");
+    return;
+  }
+  if(a==="mydecl"){ openDecl(null,{surgeon:(me&&IDS.indexOf(me.id)>=0)?me.id:null}); return; }
+  if(a==="gate"){ browsing=false; openGate(); return; }
+}
+document.querySelector("main").addEventListener("click",e=>{
+  const day=e.target.closest("[data-day]"); if(day){ openDay(day.dataset.day); return; }
+  const dc=e.target.closest("[data-decl]"); if(dc){ openDecl(dc.dataset.decl); return; }
+  const rd=e.target.closest("[data-ready]"); if(rd){
+    if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+    toggleReady(rd.dataset.ready,dCursor); return; }
+  const dd=e.target.closest("[data-dday]"); if(dd){ tapDay(dd.dataset.dday); return; }
+  const dw=e.target.closest("[data-dwho]"); if(dw){ dTarget=dw.dataset.dwho; rangeAnchor=null; render(); return; }
+  const db=e.target.closest("[data-dbrush]"); if(db){ dBrush=db.dataset.dbrush; rangeAnchor=null; render(); return; }
+  const dt=e.target.closest("[data-dtype]"); if(dt){ dType=dt.dataset.dtype; render(); return; }
+  const dn=e.target.closest("[data-dnav]"); if(dn){ const p=dCursor.split("-").map(Number); dCursor=key(new Date(Date.UTC(p[0],p[1]-1+(+dn.dataset.dnav),1))).slice(0,7); render(); return; }
+  const wf=e.target.closest("[data-wf]"); if(wf){ whoFilter=wf.dataset.wf||null; render(); return; }
+  const jf=e.target.closest("[data-jf]"); if(jf){ jFilter=jf.dataset.jf||null; render(); return; }
+  const mb=e.target.closest("[data-member]"); if(mb){ openMember(mb.dataset.member); return; }
+  const rt=e.target.closest("[data-rot]"); if(rt){ openRot(rt.dataset.rot); return; }
+  const pr=e.target.closest("[data-period]"); if(pr){ pIdx=+pr.dataset.period; renderSettings(); return; }
+  const act=e.target.closest("[data-act]"); if(act) settingsAction(act.dataset.act);
+});
+document.querySelector("main").addEventListener("change",e=>{
+  if(e.target.id==="pastT"){ showPast=e.target.checked; render(); }
+  if(e.target.id==="rangeT"){ rangeMode=e.target.checked; rangeAnchor=null; render(); }
+  if(e.target.id==="noStart"){ const c=cloneConfig(); c.start=e.target.checked?"":DEFAULT_CONFIG.start;
+    saveConfig(c,c.start?"Début du planning fixé au "+fmtShort(c.start):"Planning sans date de début"); }
+  if(e.target.id==="sStart" && e.target.value){ const c=cloneConfig(); c.start=e.target.value;
+    saveConfig(c,"Début du planning fixé au "+fmtShort(c.start)); }
+});
+scrim.addEventListener("click",closeSheet);
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&ctx) closeSheet(); });
+
+sheet.addEventListener("click",async e=>{
+  if(!ctx) return;
+  const t=e.target;
+  if(t.closest('[data-act="close"]')){ if(ctx.kind==="decl"&&ctx.back) openDay(ctx.back); else closeSheet(); return; }
+
+  if(ctx.kind==="pick"){
+    const y=t.closest("[data-y]"); if(y){ cursor=y.dataset.y+"-"+cursor.slice(5); openMonthPicker(); return; }
+    const ym=t.closest("[data-ym]"); if(ym){ cursor=ym.dataset.ym; closeSheet(); render(); return; }
+  }
+
+  /* --- répartition --- */
+  if(ctx.kind==="plan"){
+    const pn=t.closest("[data-pnav]");
+    if(pn){ const mp=ctx.month.split("-").map(Number);
+      ctx.month=key(new Date(Date.UTC(mp[0],mp[1]-1+(+pn.dataset.pnav),1))).slice(0,7);
+      ctx.plan=null; sheet.innerHTML='<div class="grab"></div>'+planSheetHTML(ctx); return; }
+    const pm=t.closest("[data-pmode]");
+    if(pm){ ctx.mode=pm.dataset.pmode; ctx.plan=null; sheet.innerHTML='<div class="grab"></div>'+planSheetHTML(ctx); return; }
+    if(t.closest('[data-act="pcalc"]')){
+      const r=monthRange(ctx.month);
+      ctx.plan=computeAssignment(r[0],r[1],ctx.mode);
+      sheet.innerHTML='<div class="grab"></div>'+planSheetHTML(ctx);
+      if(!ctx.plan.changed) toast("Rien à changer avec cette façon de procéder.");
+      return;
+    }
+    if(t.closest('[data-act="papply"]')){
+      if(!ctx.plan) return;
+      const pl=ctx.plan, mth=ctx.month;
+      if(await applyPlan(pl)){
+        closeSheet(); cursor=mth; render();
+        toast("Répartition appliquée : "+pl.changed+" unité"+(pl.changed>1?"s":"")+", "+pl.wishOk+"/"+pl.wishTotal+" souhaits honorés.");
+      }
+      return;
+    }
+    if(t.closest('[data-act="pclear"]')){
+      const mp=ctx.month.split("-").map(Number);
+      if(!confirm("Vider toutes les astreintes de "+MONTHS[mp[1]-1]+" "+mp[0]+" ?")) return;
+      const r=monthRange(ctx.month);
+      if(await clearRange(r[0],r[1])){ ctx.plan=null; sheet.innerHTML='<div class="grab"></div>'+planSheetHTML(ctx); toast("Mois vidé."); }
+      return;
+    }
+  }
+  /* --- participant --- */
+  if(ctx.kind==="mem"){
+    const keepFields=()=>{ const a=document.getElementById("mId"), b=document.getElementById("mName");
+      if(a) ctx.m.id=a.value.trim(); if(b) ctx.m.name=b.value.trim(); };
+    const mc=t.closest("[data-mcol]"); if(mc){ keepFields(); ctx.m.color=+mc.dataset.mcol; sheet.innerHTML='<div class="grab"></div>'+memberHTML(ctx); return; }
+    const ms=t.closest("[data-mslot]");
+    if(ms){ const k=ms.dataset.mslot, i=ctx.slots.indexOf(k);
+      if(i>=0) ctx.slots.splice(i,1); else ctx.slots.push(k);
+      ms.setAttribute("aria-pressed",String(ctx.slots.indexOf(k)>=0)); return; }
+    if(t.closest('[data-act="joinrota"]')||t.closest('[data-act="canceljoin"]')){
+      keepFields(); ctx.join=!ctx.join;
+      sheet.innerHTML='<div class="grab"></div>'+memberHTML(ctx); return;
+    }
+    if(t.closest('[data-act="leaveteam"]')){ openLeave(ctx.orig); return; }
+    if(t.closest('[data-act="savemember"]')){
+      const id=(document.getElementById("mId").value||"").trim().toUpperCase();
+      const name=(document.getElementById("mName").value||"").trim();
+      const isRef=document.getElementById("mRef2").checked;
+      const from=ctx.join?(document.getElementById("mFrom").value||nextMonday()):null;
+      if(!/^[A-ZÀ-Ÿ0-9.\-]{1,6}$/.test(id)){ toast("Initiales : 1 à 6 caractères, lettres ou chiffres."); return; }
+      if(ctx.isNew && memberOf(id)){ toast("Ces initiales existent déjà."); return; }
+      if(ctx.join && !from){ toast("Choisissez la date d’entrée."); return; }
+      const c=cloneConfig();
+      let label;
+      if(ctx.isNew){
+        c.members.push({id:id,name:name,color:ctx.m.color,left:false});
+        label=id+" rejoint l’équipe";
+      } else {
+        const old=ctx.orig;
+        const m=c.members.filter(x=>x.id===old)[0];
+        if(m){ m.name=name; m.color=ctx.m.color; m.left=false;
+          if(id!==old){ m.id=id;
+            c.periods.forEach(pp=>{ SLOTS.forEach(sl=>setSlotList(pp,sl.k,slotList(pp,sl.k).map(x=>x===old?id:x))); });
+            if(c.referent===old) c.referent=id;
+          }
+        }
+        label="Fiche de "+id+" modifiée";
+      }
+      c.referent = isRef ? id : (c.referent===id?"":c.referent);
+      if(ctx.join && ctx.slots.length){
+        const per=periodAt(c,from);
+        ctx.slots.forEach(sl=>{ const l=slotList(per,sl).slice(); if(l.indexOf(id)<0) l.push(id); setSlotList(per,sl,l); });
+        label += ", dans la rotation ("+ctx.slots.map(k=>SLOTS.filter(x=>x.k===k)[0].label).join(", ")+") à partir du "+fmtShort(from);
+      }
+      pIdx=null;
+      const wasNew=ctx.isNew, renamed=(!ctx.isNew && id!==ctx.orig) ? ctx.orig : null;
+      if(await saveConfig(c,label)){
+        if(renamed) await renameRefs(renamed,id);
+        closeSheet(); render();
+        toast(wasNew?id+" ajouté à l’équipe.":"Participant mis à jour.");
+      }
+      return;
+    }
+  }
+  if(ctx.kind==="leave" && t.closest('[data-act="doleave"]')){
+    const from=document.getElementById("lFrom").value||nextMonday();
+    const id=ctx.id, c=cloneConfig();
+    const per=periodAt(c,from);
+    SLOTS.forEach(sl=>setSlotList(per,sl.k,slotList(per,sl.k).filter(x=>x!==id)));
+    const m=c.members.filter(x=>x.id===id)[0]; if(m) m.left=true;
+    if(c.referent===id) c.referent="";
+    pIdx=null;
+    if(await saveConfig(c,id+" quitte l’équipe le "+fmtShort(from))){ closeSheet(); toast(id+" retiré à partir du "+fmtShort(from)+"."); }
+    return;
+  }
+  /* --- rotation d'un créneau --- */
+  if(ctx.kind==="rot"){
+    const mv=t.closest("[data-rmv]"); if(mv){ const i=+mv.dataset.rmv, j=i+(+mv.dataset.dir), l=ctx.list, x=l[i]; l[i]=l[j]; l[j]=x; sheet.innerHTML='<div class="grab"></div>'+rotHTML(ctx); return; }
+    const dl=t.closest("[data-rdel]"); if(dl){ ctx.list.splice(+dl.dataset.rdel,1); sheet.innerHTML='<div class="grab"></div>'+rotHTML(ctx); return; }
+    const ad=t.closest("[data-radd]"); if(ad){ ctx.list.push(ad.dataset.radd); sheet.innerHTML='<div class="grab"></div>'+rotHTML(ctx); return; }
+    if(t.closest('[data-act="saverot"]')){
+      const c=cloneConfig(), per=c.periods[pIdx]; if(!per) return;
+      setSlotList(per,ctx.slot,ctx.list.slice());
+      const lab=SLOTS.filter(x=>x.k===ctx.slot)[0].label;
+      if(await saveConfig(c,lab+" à partir du "+fmtShort(per.from)+" : "+(ctx.list.join(", ")||"personne"))){ closeSheet(); toast(lab+" mis à jour."); }
+      return;
+    }
+  }
+  if(ctx.kind==="per" && t.closest('[data-act="doperiod"]')){
+    const from=document.getElementById("pFrom").value;
+    if(!from){ toast("Choisissez une date."); return; }
+    const c=cloneConfig(); periodAt(c,from);
+    pIdx=null;
+    if(await saveConfig(c,"Nouvelle version de la rotation à partir du "+fmtShort(from))){
+      closeSheet(); pIdx=(state.config.periods||[]).map(x=>x.from).indexOf(from);
+      render(); toast("Version créée, modifiez-la ci-dessous.");
+    }
+    return;
+  }
+  if(ctx.kind==="import" && t.closest('[data-act="doimport"]')){
+    let o; try{ o=JSON.parse(document.getElementById("impTxt").value); }catch(err){ toast("JSON illisible."); return; }
+    if(!o||typeof o!=="object"){ toast("Contenu inattendu."); return; }
+    let n=0;
+    for(const [id,d] of Object.entries(o.decls||{})){ if(await saveDecl(id,d,true)) n++; else return; }
+    const inAssign=Object.assign({},o.overrides||{},o.assign||{});
+    for(const [k,v] of Object.entries(inAssign)){
+      const rec=Object.assign({date:k,auto:false},v);
+      if(await guard(()=>Store.put("attributions",k,rec))){ state.assign[k]=rec; n++; } else return;
+    }
+    Store.saveLocal(); closeSheet(); render(); toast(n+" entrée"+(n>1?"s":"")+" importée"+(n>1?"s":"")+".");
+    return;
+  }
+
+  if(ctx.kind==="day"){
+    const pk=t.closest("[data-pick]");
+    if(pk){
+      if(!canWrite()){ toast("Planning verrouillé : entrez le code du service."); openGate(); return; }
+      const k=ctx.k, whole=document.getElementById("wholeWE");
+      const days=(isWE(k)&&whole&&whole.checked)?[0,1,2].map(i=>add(fridayOf(k),i)).filter(d=>slotOf(d)==="we"):[k];
+      const id=pk.dataset.pick==="none"?null:pk.dataset.pick;
+      if(await setAssign(days,id))
+        toast(id?id+" assure l’astreinte"+(days.length>1?" du week-end.":"."):"Astreinte à réattribuer.");
+      return;
+    }
+    const dc=t.closest("[data-decl]"); if(dc){ openDecl(dc.dataset.decl); return; }
+    const nf=t.closest("[data-newfor]"); if(nf){ openDecl(null,{surgeon:nf.dataset.newfor,start:ctx.k,end:ctx.k}); return; }
+  }
+
+  if(ctx.kind==="decl"){
+    const d=ctx.d;
+    const fs=t.closest("[data-fs]"); if(fs){ d.surgeon=fs.dataset.fs; sheet.querySelectorAll("[data-fs]").forEach(b=>b.setAttribute("aria-pressed",String(b===fs))); return; }
+    const fk=t.closest("[data-fk]");
+    if(fk){
+      d.kind=fk.dataset.fk;
+      d.start=document.getElementById("fStart").value||d.start; d.end=document.getElementById("fEnd").value||d.end; d.note=document.getElementById("fNote").value;
+      sheet.innerHTML='<div class="grab"></div>'+declHTML(ctx); return;
+    }
+    const ft=t.closest("[data-ft]"); if(ft){ d.type=ft.dataset.ft; sheet.querySelectorAll("[data-ft]").forEach(b=>b.setAttribute("aria-pressed",String(b===ft))); return; }
+    if(t.closest('[data-act="savedecl"]')){
+      d.start=document.getElementById("fStart").value; d.end=document.getElementById("fEnd").value; d.note=document.getElementById("fNote").value.trim();
+      if(!d.surgeon){ toast("Choisissez le chirurgien concerné."); return; }
+      if(!d.start||!d.end){ toast("Renseignez les deux dates."); return; }
+      if(d.end<d.start){ toast("La date de fin doit suivre la date de début."); return; }
+      if(diff(d.end,d.start)>400){ toast("Période trop longue (400 jours maximum)."); return; }
+      const id=ctx.id||newId(), back=ctx.back, editing=!!ctx.id;
+      const rec={surgeon:d.surgeon,kind:d.kind,type:d.kind==="absence"?d.type:null,start:d.start,end:d.end,note:d.note};
+      if(!(await saveDecl(id,rec,editing))) return;
+      let hits=0; for(let k=d.start;k<=d.end;k=add(k,1)) if(effective(k)===d.surgeon) hits++;
+      toast(d.kind==="souhait" ? "Souhait enregistré." : (hits?"Enregistré. "+hits+" astreinte"+(hits>1?"s":"")+" à revoir.":"Enregistré."));
+      if(back) openDay(back); else closeSheet();
+      return;
+    }
+    if(t.closest('[data-act="deldecl"]')){
+      if(!confirm("Supprimer cette déclaration ?")) return;
+      const back=ctx.back;
+      if(await removeDecl(ctx.id)) toast("Supprimé.");
+      if(back) openDay(back); else closeSheet();
+    }
+  }
+});
+sheet.addEventListener("change",e=>{
+  if(e.target.id==="fStart"){ const end=document.getElementById("fEnd"); end.min=e.target.value; if(end.value<e.target.value) end.value=e.target.value; }
+});
+
+/* ===================== Démarrage ===================== */
+(function initHash(){
+  const m=/[#&]sync=([^&]+)/.exec(location.hash||"");
+  if(m){ const u=decodeURIComponent(m[1]).replace(/\/+$/,""); if(/^https:\/\//.test(u)){ const d=dev(); d.sync=u; setDev(d); }
+    history.replaceState(null,"",location.pathname+location.search); }
+})();
+render();
+Store.start();
+})();
+</script>
+</body>
+</html>
